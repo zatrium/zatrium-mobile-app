@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Zatrium",
+    "slug": "rohan-vyas",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "backgroundColor": "#FFFFFF",
+      "resizeMode": "contain"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "in.zatrium.app"
+    },
+    "android": {
+      "package": "in.zatrium.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Zatrium needs access to your photos so you can choose a profile photo and job diary pictures.",
+          "cameraPermission": "Zatrium needs the camera so you can take your profile photo and record your introduction video.",
+          "microphonePermission": "Zatrium needs the microphone to record your introduction video."
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "a1886cae-f8bd-4f75-be98-8bf0e2e2178d"
+      }
+    },
+    "owner": "rohanvyass-team"
+  }
+}

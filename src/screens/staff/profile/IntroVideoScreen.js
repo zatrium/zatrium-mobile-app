@@ -1,0 +1,125 @@
+import React, { useState } from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { Ionicons } from '@expo/vector-icons';
+import { Button } from '../../../components';
+import { CheckRow, FormCard, Notice } from '../../../components/ProfileBits';
+import FormScreen from '../../../components/FormScreen';
+import { useAuth } from '../../../context/AuthContext';
+import { staff } from '../../../api/services';
+import { errorMessage } from '../../../api/client';
+import { MEDIA_LIMITS } from '../../../config';
+import { colors, font, spacing } from '../../../theme';
+
+const { videoMinSec, videoMaxSec } = MEDIA_LIMITS;
+const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.round(ms / 1000) % 60).padStart(2, '0')}`;
+
+// Intro video: record 15–40 s with the camera, tick the review consent, submit.
+// The Zatrium team reviews it before hirers can see it.
+export default function IntroVideoScreen({ navigation }) {
+  const { user, patchLocal } = useAuth();
+  const [video, setVideo] = useState(null); // { uri, duration }, recorded, not submitted yet
+  const [consent, setConsent] = useState(false);
+  const status = user.intro_video_status; // none | in_review | approved
+
+  const record = async () => {
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Camera permission needed', 'Allow camera access in your phone settings to record your video.');
+        return;
+      }
+      const res = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['videos'],
+        videoMaxDuration: videoMaxSec,
+        cameraType: ImagePicker.CameraType?.front,
+        quality: 0.7,
+      });
+      if (res.canceled) return;
+      const a = res.assets[0];
+      if (a.duration != null && a.duration < videoMinSec * 1000) {
+        Alert.alert('Video too short', `Please record at least ${videoMinSec} seconds.`);
+        return;
+      }
+      setVideo({ uri: a.uri, duration: a.duration });
+    } catch (err) {
+      Alert.alert('Could not open the camera', errorMessage(err));
+    }
+  };
+
+  const save = async () => {
+    await staff.uploadIntroVideo(video.uri);
+    patchLocal({ intro_video_status: 'in_review' });
+  };
+
+  const existing =
+    status === 'in_review'
+      ? 'Your video was submitted and is being reviewed. You can record a new one.'
+      : status === 'approved'
+        ? 'Your video is live for hirers. You can record a new one.'
+        : null;
+
+  return (
+    <FormScreen
+      section="Your media gallery"
+      title="Your introduction video"
+      subtitle="Create a short video about yourself. Hirer may see this video."
+      navigation={navigation}
+      onSave={save}
+      saveLabel="Save video and submit for review."
+      skipLabel="Skip for now"
+      saveDisabled={!video || !consent}
+      errorTitle="Video upload failed"
+    >
+      <FormCard
+        title="Your introduction video"
+        text={`Record your live introduction video. Make sure your face is visible and video is professional, relevant and impactful. The video may be watched by hirers. Maximum duration is ${videoMaxSec} seconds.`}
+      >
+        <View style={styles.drop}>
+          {video ? (
+            <>
+              <Ionicons name="checkmark-circle" size={30} color={colors.success} />
+              <Text style={styles.dropText}>
+                Video recorded{video.duration != null ? ` · ${clock(video.duration)}` : ''}
+              </Text>
+              <Button title="Record again" onPress={record} style={styles.recBtn} />
+            </>
+          ) : (
+            <>
+              <Text style={styles.dropText}>
+                {existing || `Record a ${videoMinSec}–${videoMaxSec} second introduction using your camera.`}
+              </Text>
+              <Button title="Record" onPress={record} style={styles.recBtn} />
+            </>
+          )}
+        </View>
+
+        <View style={{ marginTop: spacing.lg }}>
+          <Notice tone="warn">Your video will be reviewed by the Zatrium team before it is shown to hirers.</Notice>
+        </View>
+
+        <View style={{ marginTop: spacing.md }}>
+          <CheckRow checked={consent} onToggle={() => setConsent((v) => !v)}>
+            The uploaded video will be submitted to Zatrium team for review before the content will be made available for hirers.
+          </CheckRow>
+        </View>
+      </FormCard>
+    </FormScreen>
+  );
+}
+
+const styles = StyleSheet.create({
+  drop: {
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: '#A9BBD0',
+    borderRadius: 14,
+    backgroundColor: '#F4F7FB',
+    paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  dropText: { ...font.small, color: colors.text, textAlign: 'center', lineHeight: 19 },
+  recBtn: { height: 42, backgroundColor: colors.navy, borderRadius: 10, paddingHorizontal: 28 },
+});
