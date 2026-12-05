@@ -1,19 +1,35 @@
 //  Zatrium app config, edit this file before connecting the API
 
-// true  -> app runs on mock data, no backend needed
-// false -> app talks to the real Django API
+// The backend API is being built in parts, so there are two switches:
+// USE_MOCK_ACCOUNT: login, register, tokens and /auth/me. false = real API (dev server below)
+export const USE_MOCK_ACCOUNT = false;
+// USE_MOCK: everything else (jobs, bookings, payouts, staff profile saves). true = mock data
 export const USE_MOCK = true;
 
-// TODO: put the real Django backend base URL here (no trailing slash)
-export const API_BASE_URL = 'https://api.example.com/api';
+// Test / dev server (no trailing slash). Paths below already include /api/v1.
+export const API_BASE_URL = 'https://app-zatrium.fullstackconsultants.in';
 
-// TODO: adjust the paths to match Django's urls.py.
-// Defaults follow common Django REST Framework + SimpleJWT conventions.
+// How the backend numbers weekdays in weekly_exclusions: 'monday' (Mon = 0 ... Sun = 6) or 'sunday' (Sun = 0 ... Sat = 6).
+// Confirm with the backend; flip this one value if the days come out shifted.
+export const API_WEEK_STARTS_ON = 'monday';
+
+// Public prefix of auth calls, used by the 401 handler to skip token refresh for them.
+export const AUTH_PUBLIC_PATHS = ['/api/v1/auth/login', '/api/v1/auth/register', '/api/v1/auth/token/refresh', '/api/v1/auth/send-otp', '/api/v1/auth/verify-otp', '/api/v1/auth/password-reset'];
+
 export const ENDPOINTS = {
-  login: '/auth/login/', // POST {phone/email, password} -> {access, refresh, user}
-  register: '/auth/register/', // POST -> {access, refresh, user}
-  refresh: '/auth/token/refresh/', // POST {refresh} -> {access}
-  me: '/auth/me/', // GET / PATCH
+  login: '/api/v1/auth/login/', // POST {email|phone, password} -> 202 {user, requires_2fa, expires_at}
+  loginSendOtp: '/api/v1/auth/login/send-otp/', // POST {phone}
+  loginVerifyOtp: '/api/v1/auth/login/verify-otp/', // POST {email|phone, otp} -> {user, access, refresh}
+  sendOtp: '/api/v1/auth/send-otp/', // POST {phone} (sign up: verify the mobile first)
+  verifyOtp: '/api/v1/auth/verify-otp/', // POST {phone, otp}
+  register: '/api/v1/auth/register/', // POST -> {user, access, refresh}
+  refresh: '/api/v1/auth/token/refresh/', // POST {refresh} -> {access}
+  passwordReset: '/api/v1/auth/password-reset/', // POST {email}
+  logout: '/api/v1/auth/logout/', // POST {refresh}
+  me: '/api/v1/auth/me/', // GET / PATCH {display_name}
+  emailSendOtp: '/api/v1/auth/email/send-otp/', // POST (needs token)
+  emailVerifyOtp: '/api/v1/auth/email/verify-otp/', // POST {otp}
+  changePassword: '/api/v1/auth/change-password/', // POST {current_password, new_password, confirm_password}
 
   requirements: '/requirements/', // GET list, POST create
   staffList: '/staff/', // GET ?role=&city=&date=
@@ -27,12 +43,18 @@ export const ENDPOINTS = {
   assignmentDetail: (id) => `/assignments/${id}/`,
   payouts: '/payouts/', // GET (staff)
 
-  profilePhoto: '/auth/me/photo/', // POST multipart {photo} -> {photo_url}
-  payoutMethod: '/staff/payout-method/', // POST {method:'upi'|'bank', ...}
-  identityStart: '/staff/identity/start/', // POST {aadhaar_name} -> {status} or {url} (DigiLocker redirect)
-  introVideo: '/staff/intro-video/', // POST multipart {video} -> {status:'in_review'}
-  diaryPhotos: '/staff/job-diary/', // POST multipart {photo} -> {id, url}
-  diaryPhoto: (id) => `/staff/job-diary/${id}/`, // DELETE
+  profilePhoto: '/api/v1/me/profile-picture/', // GET, POST/PUT multipart {profile_picture}, DELETE
+  payoutMethod: '/api/v1/me/payout/', // GET, PUT {account_holder_name, bank_name?, account_number, ifsc}
+  identityStart: '/api/v1/me/kyc/verification/', // GET status, POST {name} (Digio KYC)
+  introVideo: '/api/v1/me/video-intro/', // GET, POST/PUT multipart {video}, DELETE
+  diaryPhotos: '/api/v1/me/job-diary/', // GET, POST multipart {image, description?}
+  diaryPhoto: (id) => `/api/v1/me/job-diary/${id}/`, // PATCH, DELETE
+  aboutMe: '/api/v1/me/about-me/', // GET, PUT {short_bio, links}
+  availability: '/api/v1/me/availability/', // GET, PATCH {accepting_new_orders, excluded_dates, weekly_exclusions, ranges}
+  myRoles: '/api/v1/me/service-roles/', // GET, PUT {service_roles: [codes]}
+  myLocations: '/api/v1/me/work-locations/', // GET, PUT {work_locations: [codes]}
+  rolesCatalog: '/api/v1/service-roles/', // public: categories with roles
+  locationsCatalog: '/api/v1/work-locations/', // public: [{code, name}]
 };
 
 // Limits shown on the media screens (same as the web app)

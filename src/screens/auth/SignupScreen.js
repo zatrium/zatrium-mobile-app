@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 import { Button, Chip, Header, Input, Screen } from '../../components';
 import { useAuth } from '../../context/AuthContext';
+import { auth } from '../../api/services';
 import { errorMessage } from '../../api/client';
-import { CITIES } from '../../config';
+import { CheckRow } from '../../components/ProfileBits';
+import { CITIES, USE_MOCK_ACCOUNT } from '../../config';
 import { font, spacing } from '../../theme';
 
 export default function SignupScreen({ navigation, route }) {
-  const { register } = useAuth();
   const role = route.params?.role || 'hirer';
   const isHirer = role === 'hirer';
 
@@ -19,6 +20,7 @@ export default function SignupScreen({ navigation, route }) {
     company: '',
     city: CITIES[0],
   });
+  const [terms, setTerms] = useState(false);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
 
@@ -28,23 +30,26 @@ export default function SignupScreen({ navigation, route }) {
     const e = {};
     if (form.name.trim().length < 2) e.name = 'Enter your full name';
     if (!/^[6-9]\d{9}$/.test(form.phone)) e.phone = 'Enter a valid 10-digit mobile number';
-    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) e.email = 'Enter a valid email';
-    if (form.password.length < 6) e.password = 'At least 6 characters';
-    if (isHirer && !form.company.trim()) e.company = 'Enter your company or brand name';
+    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) e.email = 'Enter a valid email';
+    if (form.password.length < 8) e.password = 'At least 8 characters';
+    if (!terms) e.terms = 'Please accept the terms to continue';
+    if (USE_MOCK_ACCOUNT && isHirer && !form.company.trim()) e.company = 'Enter your company or brand name';
     setErrors(e);
     if (Object.keys(e).length) return;
 
     setLoading(true);
     try {
-      await register({
+      const payload = {
         name: form.name.trim(),
         phone: form.phone,
         email: form.email.trim(),
         password: form.password,
-        city: form.city,
         role,
-        ...(isHirer ? { company: form.company.trim() } : {}),
-      });
+        ...(USE_MOCK_ACCOUNT ? { city: form.city, ...(isHirer ? { company: form.company.trim() } : {}) } : {}),
+      };
+      // The mobile number is verified with a code first, then the account is created
+      await auth.sendPhoneOtp(form.phone);
+      navigation.navigate('SignupOtp', { payload });
     } catch (err) {
       Alert.alert('Could not create account', errorMessage(err));
     } finally {
@@ -71,7 +76,7 @@ export default function SignupScreen({ navigation, route }) {
           error={errors.phone}
         />
         <Input
-          label="Email (optional)"
+          label="Email"
           value={form.email}
           onChangeText={set('email')}
           autoCapitalize="none"
@@ -79,18 +84,27 @@ export default function SignupScreen({ navigation, route }) {
           placeholder="you@company.com"
           error={errors.email}
         />
-        {isHirer ? (
+        {USE_MOCK_ACCOUNT && isHirer ? (
           <Input label="Company / Brand" value={form.company} onChangeText={set('company')} placeholder="ABC Exhibitions Pvt Ltd" error={errors.company} />
         ) : null}
 
-        <Text style={[font.body, { fontWeight: '600', marginBottom: 8 }]}>City</Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: spacing.lg }}>
-          {CITIES.map((c) => (
-            <Chip key={c} label={c} icon="location" selected={form.city === c} onPress={() => set('city')(c)} />
-          ))}
-        </View>
+        {USE_MOCK_ACCOUNT ? (
+          <>
+            <Text style={[font.body, { fontWeight: '600', marginBottom: 8 }]}>City</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginBottom: spacing.lg }}>
+              {CITIES.map((c) => (
+                <Chip key={c} label={c} icon="location" selected={form.city === c} onPress={() => set('city')(c)} />
+              ))}
+            </View>
+          </>
+        ) : null}
 
-        <Input label="Password" value={form.password} onChangeText={set('password')} secureTextEntry placeholder="At least 6 characters" error={errors.password} />
+        <Input label="Password" value={form.password} onChangeText={set('password')} secureTextEntry placeholder="At least 8 characters" error={errors.password} />
+
+        <CheckRow checked={terms} onToggle={() => setTerms((t) => !t)}>
+          I accept the Zatrium terms of service and privacy policy.
+        </CheckRow>
+        {errors.terms ? <Text style={{ color: '#DC2626', fontSize: 12, marginBottom: spacing.md }}>{errors.terms}</Text> : null}
 
         <Button title="Create account" onPress={submit} loading={loading} />
 

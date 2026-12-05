@@ -8,7 +8,7 @@ import FormScreen from '../../../components/FormScreen';
 import { useAuth } from '../../../context/AuthContext';
 import { staff } from '../../../api/services';
 import { errorMessage } from '../../../api/client';
-import { USE_MOCK } from '../../../config';
+import { USE_MOCK_ACCOUNT } from '../../../config';
 import { colors, font, spacing } from '../../../theme';
 
 // Identity verification: the staff member types their name exactly as on Aadhaar, then "Continue KYC"
@@ -93,7 +93,7 @@ export default function IdentityScreen({ navigation }) {
             </Text>
           ) : null}
 
-          {USE_MOCK && status === 'in_review' ? (
+          {USE_MOCK_ACCOUNT && status === 'in_review' ? (
             <Button
               title="Demo: complete verification"
               variant="outline"

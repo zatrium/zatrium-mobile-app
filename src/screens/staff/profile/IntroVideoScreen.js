@@ -48,8 +48,8 @@ export default function IntroVideoScreen({ navigation }) {
   };
 
   const save = async () => {
-    await staff.uploadIntroVideo(video.uri);
-    patchLocal({ intro_video_status: 'in_review' });
+    const res = await staff.uploadIntroVideo(video.uri);
+    patchLocal({ intro_video_status: res?.status || 'in_review' });
   };
 
   const existing =

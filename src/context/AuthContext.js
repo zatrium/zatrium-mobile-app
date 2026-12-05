@@ -1,8 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { auth } from '../api/services';
+import { auth, profile } from '../api/services';
 import { clearTokens, setUnauthorizedHandler } from '../api/client';
 import { KEYS, getItem, setItem } from '../api/storage';
-import { USE_MOCK } from '../config';
+import { USE_MOCK_ACCOUNT } from '../config';
 import { slimUser } from '../utils/profile';
 
 const AuthContext = createContext(null);
@@ -14,9 +14,30 @@ export function AuthProvider({ children }) {
   const [booting, setBooting] = useState(true);
 
   const logout = useCallback(async () => {
+    await auth.logout();
     await clearTokens();
     setUser(null);
   }, []);
+
+  // Merge account fields into the current user and save the result
+  const mergeUser = useCallback((fresh) => {
+    if (!fresh) return;
+    setUser((prev) => {
+      const next = { ...prev, ...fresh };
+      persist(next);
+      return next;
+    });
+  }, []);
+
+  // Account fields first, then (for staff) every profile section
+  const loadRemote = useCallback(
+    async (role) => {
+      const fresh = await auth.me();
+      mergeUser(fresh);
+      if ((fresh?.role || role) === 'staff') mergeUser(await profile.load());
+    },
+    [mergeUser]
+  );
 
   // Restore the saved session as soon as the app opens
   useEffect(() => {
@@ -27,12 +48,9 @@ export function AuthProvider({ children }) {
         const saved = await getItem(KEYS.user);
         if (token && saved) {
           setUser(JSON.parse(saved));
-          if (!USE_MOCK) {
-            // fetch the fresh profile in the background
-            auth
-              .me()
-              .then((fresh) => fresh && setUser(fresh))
-              .catch(() => {});
+          if (!USE_MOCK_ACCOUNT) {
+            // fetch the fresh account details in the background
+            loadRemote(JSON.parse(saved).role).catch(() => {});
           }
         }
       } catch (e) {
@@ -41,13 +59,17 @@ export function AuthProvider({ children }) {
         setBooting(false);
       }
     })();
-  }, []);
+  }, [mergeUser, loadRemote]);
 
-  const login = useCallback(async (params) => {
-    const u = await auth.login(params);
+  // Step 1 of sign in: password. The OTP step finishes it (verifyLogin).
+  const login = useCallback((params) => auth.login(params), []);
+
+  const verifyLogin = useCallback(async (params) => {
+    const u = await auth.verifyLoginOtp(params);
     setUser(u);
+    if (!USE_MOCK_ACCOUNT && u.role === 'staff') profile.load().then(mergeUser).catch(() => {});
     return u;
-  }, []);
+  }, [mergeUser]);
 
   const register = useCallback(async (params) => {
     const u = await auth.register(params);
@@ -64,27 +86,23 @@ export function AuthProvider({ children }) {
     });
   }, []);
 
-  // PATCH /auth/me/ and then update the state
+  // Save to the backend and then update the state
   const updateProfile = useCallback(
     async (patch) => {
-      const res = await auth.updateMe(patch);
-      patchLocal({ ...patch, ...(res && res.id ? res : {}) });
+      await profile.save(patch);
+      patchLocal(patch);
     },
     [patchLocal]
   );
 
   const refreshProfile = useCallback(async () => {
-    if (USE_MOCK) return;
-    const fresh = await auth.me();
-    if (fresh) {
-      setUser(fresh);
-      persist(fresh);
-    }
-  }, []);
+    if (USE_MOCK_ACCOUNT) return;
+    await loadRemote();
+  }, [loadRemote]);
 
   const value = useMemo(
-    () => ({ user, booting, login, register, logout, updateProfile, patchLocal, refreshProfile }),
-    [user, booting, login, register, logout, updateProfile, patchLocal, refreshProfile]
+    () => ({ user, booting, login, verifyLogin, register, logout, updateProfile, patchLocal, refreshProfile }),
+    [user, booting, login, verifyLogin, register, logout, updateProfile, patchLocal, refreshProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -11,6 +11,9 @@ import { colors } from '../theme';
 import WelcomeScreen from '../screens/auth/WelcomeScreen';
 import LoginScreen from '../screens/auth/LoginScreen';
 import SignupScreen from '../screens/auth/SignupScreen';
+import LoginOtpScreen from '../screens/auth/LoginOtpScreen';
+import SignupOtpScreen from '../screens/auth/SignupOtpScreen';
+import VerifyEmailScreen from '../screens/auth/VerifyEmailScreen';
 
 import HirerHomeScreen from '../screens/hirer/HirerHomeScreen';
 import BookingsScreen from '../screens/hirer/BookingsScreen';
@@ -116,8 +119,12 @@ export default function RootNavigator() {
           <>
             <Stack.Screen name="Welcome" component={WelcomeScreen} />
             <Stack.Screen name="Login" component={LoginScreen} />
+            <Stack.Screen name="LoginOtp" component={LoginOtpScreen} />
             <Stack.Screen name="Signup" component={SignupScreen} />
+            <Stack.Screen name="SignupOtp" component={SignupOtpScreen} />
           </>
+        ) : !user.email_verified ? (
+          <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />
         ) : user.role === 'staff' ? (
           <>
             <Stack.Screen name="StaffTabs" component={StaffTabs} />

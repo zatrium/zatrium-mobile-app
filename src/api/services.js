@@ -1,8 +1,9 @@
 // All API calls go through here. Screens never touch axios directly.
-// USE_MOCK = true -> mock data, false -> Django API.
+// USE_MOCK_ACCOUNT covers login / register / profile account fields, USE_MOCK covers the rest (see config.js).
 import api, { unwrap, saveTokens } from './client';
-import { ENDPOINTS, USE_MOCK } from '../config';
-import { KEYS, setItem } from './storage';
+import { API_WEEK_STARTS_ON, ENDPOINTS, USE_MOCK, USE_MOCK_ACCOUNT } from '../config';
+import { KEYS, getItem, setItem } from './storage';
+import { slimUser } from '../utils/profile';
 import {
   wait,
   nextId,
@@ -13,8 +14,8 @@ import {
   mockPayouts,
 } from './mock';
 
-// Normalizers: bring Django's different field names into one shape
-// TODO: change this mapping to match the backend's real serializer fields.
+// Full user shape used by the screens. Account fields come from fromApiUser() below;
+// the staff profile fields stay local until their endpoints are connected.
 export function normalizeUser(u = {}) {
   return {
     id: u.id,
@@ -52,10 +53,76 @@ export function normalizeUser(u = {}) {
   };
 }
 
+// Fields that come from the account API (/auth/me and the login / register responses).
+// Only fields the API really sends are returned, so a refresh never wipes the rest of the profile.
+const APP_ROLE = { talent: 'staff', client: 'hirer' };
+const API_ROLE = { staff: 'talent', hirer: 'client' };
+
+export function fromApiUser(u = {}) {
+  const out = {
+    id: u.id,
+    email: u.email ?? '',
+    phone: u.phone ?? '',
+    name: u.display_name || [u.first_name, u.last_name].filter(Boolean).join(' ') || '',
+    role: APP_ROLE[u.role] ?? u.role ?? 'hirer',
+    email_verified: !!u.is_email_verified,
+    zatrium_id: u.id,
+  };
+  if (u.profile_picture_url) out.photo_url = u.profile_picture_url;
+  if (u.is_kyc_verified) out.identity_status = 'verified';
+  return out;
+}
+
+// 10-digit Indian mobile -> +91XXXXXXXXXX (confirm the expected phone format with the backend)
+export const toApiPhone = (p) => {
+  const d = String(p || '').replace(/\D/g, '');
+  return d.length === 10 ? `+91${d}` : String(p || '');
+};
+
+const credentialField = (identifier) =>
+  String(identifier).includes('@') ? { email: String(identifier).trim() } : { phone: toApiPhone(identifier) };
+
+async function startSession(data) {
+  await saveTokens({ access: data.access, refresh: data.refresh });
+  const user = normalizeUser(fromApiUser(data.user));
+  await setItem(KEYS.user, JSON.stringify(slimUser(user)));
+  return user;
+}
+
 // AUTH
 export const auth = {
-  async login({ identifier, password, role }) {
-    if (USE_MOCK) {
+  // Step 1: email or phone + password. The server sends an OTP; finish with verifyLoginOtp().
+  async login({ identifier, password }) {
+    if (USE_MOCK_ACCOUNT) {
+      await wait();
+      return { identifier, requires_2fa: true };
+    }
+    const { data } = await api.post(ENDPOINTS.login, { ...credentialField(identifier), password });
+    return { identifier, requires_2fa: data?.requires_2fa ?? true, expires_at: data?.expires_at };
+  },
+
+  // Phone sign in without a password: sends a one-time code to the mobile number
+  async sendLoginOtp({ phone }) {
+    if (USE_MOCK_ACCOUNT) {
+      await wait();
+      return {};
+    }
+    await api.post(ENDPOINTS.loginSendOtp, { phone: toApiPhone(phone) });
+    return {};
+  },
+
+  // "Forgot password?": the backend emails a reset link
+  async requestPasswordReset(email) {
+    if (USE_MOCK_ACCOUNT) {
+      await wait(300);
+      return;
+    }
+    await api.post(ENDPOINTS.passwordReset, { email });
+  },
+
+  // Step 2: the OTP. Returns the signed-in user and stores the access and refresh tokens.
+  async verifyLoginOtp({ identifier, otp, role }) {
+    if (USE_MOCK_ACCOUNT) {
       await wait();
       const user = normalizeUser({
         id: 1,
@@ -73,43 +140,223 @@ export const auth = {
       await setItem(KEYS.user, JSON.stringify(user));
       return user;
     }
-    // TODO: SimpleJWT uses a "username" field by default; adjust to the backend
-    const { data } = await api.post(ENDPOINTS.login, { identifier, password });
-    await saveTokens({ access: data.access ?? data.token, refresh: data.refresh });
-    const user = normalizeUser(data.user ?? (await api.get(ENDPOINTS.me)).data);
-    await setItem(KEYS.user, JSON.stringify(user));
-    return user;
+    const { data } = await api.post(ENDPOINTS.loginVerifyOtp, { ...credentialField(identifier), otp });
+    return startSession(data);
+  },
+
+  // Sign up step 1 and 2: verify the mobile number with a code (public endpoints)
+  async sendPhoneOtp(phone) {
+    if (USE_MOCK_ACCOUNT) {
+      await wait(400);
+      return;
+    }
+    await api.post(ENDPOINTS.sendOtp, { phone: toApiPhone(phone) });
+  },
+
+  async verifyPhoneOtp(phone, otp) {
+    if (USE_MOCK_ACCOUNT) {
+      await wait(400);
+      return;
+    }
+    await api.post(ENDPOINTS.verifyOtp, { phone: toApiPhone(phone), otp });
   },
 
   async register(payload) {
-    // payload: { name, phone, email, password, role, city, company? }
-    if (USE_MOCK) {
+    // payload: { name, phone, email, password, role: 'staff' | 'hirer' }
+    if (USE_MOCK_ACCOUNT) {
       await wait();
       const user = normalizeUser({ id: nextId(), ...payload, aadhaar_verified: false, email_verified: !!payload.email });
       await saveTokens({ access: 'mock-access', refresh: 'mock-refresh' });
       await setItem(KEYS.user, JSON.stringify(user));
       return user;
     }
-    const { data } = await api.post(ENDPOINTS.register, payload);
-    await saveTokens({ access: data.access ?? data.token, refresh: data.refresh });
-    const user = normalizeUser(data.user ?? (await api.get(ENDPOINTS.me)).data);
-    await setItem(KEYS.user, JSON.stringify(user));
-    return user;
+    const [first, ...rest] = payload.name.trim().split(/\s+/);
+    const { data } = await api.post(ENDPOINTS.register, {
+      email: payload.email,
+      phone: toApiPhone(payload.phone),
+      password: payload.password,
+      role: API_ROLE[payload.role],
+      first_name: first,
+      last_name: rest.join(' '),
+      display_name: payload.name.trim(),
+      accepted_terms: true,
+    });
+    return startSession(data);
   },
 
+  // Email OTP (needed once after sign up; most endpoints need a verified email)
+  async sendEmailOtp() {
+    if (USE_MOCK_ACCOUNT) {
+      await wait(300);
+      return {};
+    }
+    const { data } = await api.post(ENDPOINTS.emailSendOtp);
+    return data;
+  },
+
+  async verifyEmailOtp(otp) {
+    if (USE_MOCK_ACCOUNT) {
+      await wait(300);
+      return { is_email_verified: true };
+    }
+    const { data } = await api.post(ENDPOINTS.emailVerifyOtp, { otp });
+    return data;
+  },
+
+  async changePassword({ current, next }) {
+    if (USE_MOCK_ACCOUNT) {
+      await wait(400);
+      return;
+    }
+    await api.post(ENDPOINTS.changePassword, { current_password: current, new_password: next, confirm_password: next });
+  },
+
+  // Best effort: the local session is cleared by the caller either way
+  async logout() {
+    if (USE_MOCK_ACCOUNT) return;
+    try {
+      const refresh = await getItem(KEYS.refresh);
+      if (refresh) await api.post(ENDPOINTS.logout, { refresh });
+    } catch (e) {
+      // ignore
+    }
+  },
+
+  // Returns only the account fields; AuthContext merges them into the current user
   async me() {
-    if (USE_MOCK) return null;
+    if (USE_MOCK_ACCOUNT) return null;
     const { data } = await api.get(ENDPOINTS.me);
-    return normalizeUser(data);
+    return fromApiUser(data);
   },
 
   async updateMe(patch) {
-    if (USE_MOCK) {
+    if (USE_MOCK_ACCOUNT) {
       await wait(300);
       return patch;
     }
-    const { data } = await api.patch(ENDPOINTS.me, patch);
-    return normalizeUser(data);
+    // The account API only accepts display_name for now; the other profile fields are not connected yet
+    if (patch.name === undefined) return patch;
+    const { data } = await api.patch(ENDPOINTS.me, { display_name: patch.name });
+    return fromApiUser(data);
+  },
+};
+
+// KYC status from the backend -> the status the screens use
+const kycStatus = (st) => (st === 'VERIFIED' ? 'verified' : st === 'INITIATED' || st === 'IN_PROGRESS' ? 'in_review' : 'none');
+
+// Weekdays: the app uses JS numbers (0 = Sunday). The backend order is set in config (API_WEEK_STARTS_ON).
+const toApiDay = (d) => (API_WEEK_STARTS_ON === 'monday' ? (d + 6) % 7 : d);
+const fromApiDay = (d) => (API_WEEK_STARTS_ON === 'monday' ? (d + 1) % 7 : d);
+
+const pad = (n) => String(n).padStart(2, '0');
+const isoOf = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+// Closed ranges from the backend -> single dates (the calendar works with dates)
+function expandRanges(ranges = []) {
+  const out = [];
+  ranges.forEach((r) => {
+    const [sy, sm, sd] = String(r.start).split('-').map(Number);
+    const [ey, em, ed] = String(r.end).split('-').map(Number);
+    const end = new Date(ey, em - 1, ed);
+    for (let d = new Date(sy, sm - 1, sd), n = 0; d <= end && n < 400; d.setDate(d.getDate() + 1), n += 1) out.push(isoOf(d));
+  });
+  return out;
+}
+
+const norm = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+let catalogCache = null;
+
+// Role and city lists come from the backend; screens show names, the backend saves codes
+export const catalog = {
+  async load() {
+    if (catalogCache) return catalogCache;
+    const [roles, locs] = await Promise.all([api.get(ENDPOINTS.rolesCatalog), api.get(ENDPOINTS.locationsCatalog)]);
+    const categories = (Array.isArray(roles.data) ? roles.data : []).map((c) => ({
+      title: c.name,
+      text: c.description || '',
+      roles: (c.roles || []).map((r) => r.name),
+      _codes: (c.roles || []).map((r) => r.code),
+    }));
+    const roleCodes = {};
+    (Array.isArray(roles.data) ? roles.data : []).forEach((c) => (c.roles || []).forEach((r) => (roleCodes[norm(r.name)] = r.code)));
+    const cities = Array.isArray(locs.data) ? locs.data : [];
+    const cityCodes = {};
+    cities.forEach((c) => (cityCodes[norm(c.name)] = c.code));
+    catalogCache = { roleCategories: categories, workCities: cities.map((c) => c.name), roleCodes, cityCodes };
+    return catalogCache;
+  },
+};
+
+// Staff profile: everything the profile-setup screens read and save
+export const profile = {
+  // Loads every section in parallel. A section that fails or does not exist yet is skipped.
+  async load() {
+    if (USE_MOCK_ACCOUNT) return null;
+    const get = (url) =>
+      api
+        .get(url)
+        .then((r) => r.data)
+        .catch(() => null);
+    const [me, about, avail, diary, kyc, payout, roles, video, locs] = await Promise.all([
+      get(ENDPOINTS.me),
+      get(ENDPOINTS.aboutMe),
+      get(ENDPOINTS.availability),
+      get(ENDPOINTS.diaryPhotos),
+      get(ENDPOINTS.identityStart),
+      get(ENDPOINTS.payoutMethod),
+      get(ENDPOINTS.myRoles),
+      get(ENDPOINTS.introVideo),
+      get(ENDPOINTS.myLocations),
+    ]);
+    const out = {};
+    if (me) Object.assign(out, fromApiUser(me));
+    if (about) {
+      out.bio = about.short_bio ?? '';
+      out.links = about.links ?? [];
+    }
+    if (avail) {
+      out.work_mode = avail.accepting_new_orders === false ? 'paused' : 'open';
+      out.weekly_off = (avail.weekly_exclusions || []).map(fromApiDay);
+      out.off_dates = [...new Set([...(avail.excluded_dates || []), ...expandRanges(avail.ranges)])].sort();
+    }
+    if (diary) out.job_diary = (diary.photos || []).map((p) => ({ id: p.id, url: p.url, description: p.description }));
+    if (me?.is_kyc_verified) out.identity_status = 'verified';
+    else if (kyc) out.identity_status = kycStatus(kyc.status);
+    out.payout_set = !!payout;
+    out.payout_summary = payout ? `Bank · ${payout.account_number_masked ?? ''}`.trim() : '';
+    if (roles) out.roles = (roles.service_roles || []).map((r) => r.name);
+    if (video) out.intro_video_status = video.url ? 'approved' : video.original_name ? 'in_review' : 'none';
+    if (locs) out.work_locations = (locs.work_locations || []).map((l) => l.name);
+    return out;
+  },
+
+  // Saves what changed to the right endpoint. Languages and event types have no endpoint yet, so they stay on the phone.
+  async save(patch) {
+    if (USE_MOCK_ACCOUNT) {
+      await wait(300);
+      return;
+    }
+    if (patch.name !== undefined) await api.patch(ENDPOINTS.me, { display_name: patch.name });
+    if (patch.bio !== undefined || patch.links !== undefined) {
+      await api.put(ENDPOINTS.aboutMe, { short_bio: patch.bio ?? '', links: patch.links ?? [] });
+    }
+    if (patch.roles !== undefined) {
+      const { roleCodes } = await catalog.load();
+      const codes = patch.roles.map((n) => roleCodes[norm(n)]).filter(Boolean);
+      await api.put(ENDPOINTS.myRoles, { service_roles: codes });
+    }
+    if (patch.work_locations !== undefined) {
+      const { cityCodes } = await catalog.load();
+      const codes = patch.work_locations.map((n) => cityCodes[norm(n)]).filter(Boolean);
+      await api.put(ENDPOINTS.myLocations, { work_locations: codes });
+    }
+    const avail = {};
+    if (patch.work_mode !== undefined) avail.accepting_new_orders = patch.work_mode === 'open';
+    if (patch.weekly_off !== undefined) avail.weekly_exclusions = patch.weekly_off.map(toApiDay);
+    if (patch.off_dates !== undefined) {
+      avail.excluded_dates = patch.off_dates;
+      avail.ranges = [];
+    }
+    if (Object.keys(avail).length) await api.patch(ENDPOINTS.availability, avail);
   },
 };
 
@@ -285,41 +532,51 @@ export const staff = {
 
   // Profile photo upload -> returns the photo URL
   async uploadPhoto(uri) {
-    if (USE_MOCK) {
+    if (USE_MOCK_ACCOUNT) {
       await wait(500);
       return uri; // in mock mode we just show the local file
     }
-    const form = new FormData();
-    form.append('photo', { uri, name: 'profile.jpg', type: 'image/jpeg' });
-    const { data } = await api.post(ENDPOINTS.profilePhoto, form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-    return data.photo_url ?? data.photo ?? uri;
+    const send = (method) => {
+      const form = new FormData();
+      form.append('profile_picture', { uri, name: 'profile.jpg', type: 'image/jpeg' });
+      return api({ method, url: ENDPOINTS.profilePhoto, data: form, headers: { 'Content-Type': 'multipart/form-data' } });
+    };
+    let res;
+    try {
+      res = await send('post');
+    } catch (err) {
+      if (err?.response?.status >= 500 || !err?.response) throw err;
+      res = await send('put'); // a photo already exists: replace it
+    }
+    return res.data?.url ?? uri;
   },
 
-  // Payout method (UPI or bank). The full account number is never stored in the app, only a masked summary.
+  // Bank account only (the backend has no UPI). The full account number is write-only, the reply is masked.
   async savePayout(payload) {
-    const summary =
-      payload.method === 'upi'
-        ? `UPI · ${payload.upi_id}`
-        : `Bank · ••••${String(payload.account_number).slice(-4)}`;
-    if (USE_MOCK) {
+    if (USE_MOCK_ACCOUNT) {
       await wait(500);
+      const summary =
+        payload.method === 'upi' ? `UPI · ${payload.upi_id}` : `Bank · ••••${String(payload.account_number).slice(-4)}`;
       return { payout_set: true, payout_summary: summary };
     }
-    const { data } = await api.post(ENDPOINTS.payoutMethod, payload);
-    return { payout_set: true, payout_summary: data?.summary ?? summary };
+    if (payload.method === 'upi') throw new Error('UPI payouts are not available yet. Please use a bank account.');
+    const { data } = await api.put(ENDPOINTS.payoutMethod, {
+      account_holder_name: payload.account_holder,
+      account_number: payload.account_number,
+      ifsc: payload.ifsc,
+    });
+    return { payout_set: true, payout_summary: `Bank · ${data?.account_number_masked ?? ''}`.trim() };
   },
 
-  // DigiLocker + live selfie. In real mode the backend returns a URL that opens in the browser.
+  // Digio KYC (DigiLocker + selfie). The backend creates the request; status comes back as INITIATED, IN_PROGRESS, VERIFIED, ...
   // In mock mode the check just becomes "in progress"; use demoVerifyIdentity() to finish it.
   async startIdentity({ aadhaarName } = {}) {
-    if (USE_MOCK) {
+    if (USE_MOCK_ACCOUNT) {
       await wait(800);
       return { status: 'in_review' };
     }
-    const { data } = await api.post(ENDPOINTS.identityStart, { aadhaar_name: aadhaarName });
-    return { status: data.status ?? 'in_review', url: data.url };
+    const { data } = await api.post(ENDPOINTS.identityStart, { name: aadhaarName });
+    return { status: kycStatus(data?.status), request: data };
   },
 
   // Mock mode only (there is no DigiLocker): marks the open identity check as passed.
@@ -328,37 +585,49 @@ export const staff = {
     return { status: 'verified' };
   },
 
-  // Intro video (15–40 s). The Zatrium team reviews it before hirers can see it.
+  // Intro video. The Zatrium team reviews it before hirers can see it.
   async uploadIntroVideo(uri) {
-    if (USE_MOCK) {
+    if (USE_MOCK_ACCOUNT) {
       await wait(900);
       return { status: 'in_review' };
     }
-    const form = new FormData();
-    form.append('video', { uri, name: 'intro.mp4', type: 'video/mp4' });
-    const { data } = await api.post(ENDPOINTS.introVideo, form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: 120000,
-    });
-    return { status: data?.status ?? 'in_review' };
+    const send = (method) => {
+      const form = new FormData();
+      form.append('video', { uri, name: 'intro.mp4', type: 'video/mp4' });
+      return api({
+        method,
+        url: ENDPOINTS.introVideo,
+        data: form,
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 120000,
+      });
+    };
+    let res;
+    try {
+      res = await send('post');
+    } catch (err) {
+      if (err?.response?.status >= 500 || !err?.response) throw err;
+      res = await send('put'); // a video already exists: replace it
+    }
+    return { status: res.data?.url ? 'approved' : 'in_review' };
   },
 
-  // Job diary photos (max 10, 5 MB each). Returns {id, url}.
+  // Job diary photos. Returns {id, url}.
   async addDiaryPhoto(uri, mimeType = 'image/jpeg') {
-    if (USE_MOCK) {
+    if (USE_MOCK_ACCOUNT) {
       await wait(400);
       return { id: nextId(), url: uri };
     }
     const form = new FormData();
-    form.append('photo', { uri, name: `diary.${mimeType.split('/')[1] || 'jpg'}`, type: mimeType });
+    form.append('image', { uri, name: `diary.${mimeType.split('/')[1] || 'jpg'}`, type: mimeType });
     const { data } = await api.post(ENDPOINTS.diaryPhotos, form, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
-    return { id: data.id, url: data.url ?? data.photo ?? uri };
+    return { id: data.id, url: data.url ?? uri };
   },
 
   async removeDiaryPhoto(id) {
-    if (USE_MOCK) {
+    if (USE_MOCK_ACCOUNT) {
       await wait(200);
       return;
     }

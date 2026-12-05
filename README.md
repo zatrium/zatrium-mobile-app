@@ -64,15 +64,24 @@ In mock mode the assignment screen has a "Demo: mark checked-in / checked-out" b
 
 ## Connect the Django API
 
-Edit only `src/config.js`:
+The backend is delivered in parts, so `src/config.js` has two switches:
 
-1. `USE_MOCK = false`
-2. `API_BASE_URL` = the Django base URL (e.g. `https://example.com/api`)
-3. `ENDPOINTS` = paths from `urls.py`
-4. In `src/api/services.js`, map the serializer's field names in `normalizeUser`
+- `USE_MOCK_ACCOUNT` (now `false`): login, register, tokens, email OTP, `/auth/me` use the real dev server.
+- `USE_MOCK` (still `true`): jobs, bookings, payouts and the staff profile saves use mock data until their endpoints exist.
 
-Auth is assumed to be **JWT (SimpleJWT)**: `Authorization: Bearer <access>`, with automatic refresh on 401.
-If the backend uses `TokenAuthentication`, change `Bearer` to `Token` in `src/api/client.js`.
+Dev server: `https://zatrium.fullstackconsultants.in` (paths already include `/api/v1`). API docs: `/api/docs/`, schema: `/api/schema/`.
+
+Responses are `{code, msg, data}`; `src/api/client.js` unwraps `data` and turns errors into one readable line.
+
+**Sign in:** email or phone + password, then a one-time code (`/auth/login/` then `/auth/login/verify-otp/`).
+**Sign up:** `/auth/register/` (role `talent` for staff, `client` for hirer), then the email OTP screen (`/auth/email/send-otp/`, `/auth/email/verify-otp/`), because most endpoints need a verified email.
+**Tokens:** the access token is sent as `Authorization: Bearer`; on a 401 the app calls `/auth/token/refresh/` once and retries.
+
+**Staff profile (real API now):** about-me, availability (work mode + calendar), profile picture, intro video, job diary, bank payout, KYC (Digio), service roles and work locations all load and save through `/api/v1/me/...` (see `profile` and `catalog` in `src/api/services.js`). Role and city lists come from `/api/v1/service-roles/` and `/api/v1/work-locations/`.
+Not in the API yet, so they stay on the phone: languages, event types, UPI payout, and Find work / My work / Payouts / hirer booking.
+Weekday numbering of `weekly_exclusions` is set by `API_WEEK_STARTS_ON` in `src/config.js`.
+
+The table below is the older assumed list for the screens that are still mock.
 
 ### Endpoints the app expects
 
