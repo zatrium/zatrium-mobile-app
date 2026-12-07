@@ -1,13 +1,16 @@
-import React, { useState } from 'react';
-import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '../../components';
 import { ActionCard, Group, ProgressBar } from '../../components/ProfileBits';
+import AuthImage from '../../components/AuthImage';
 import ProfileMenu from '../../components/ProfileMenu';
 import { useAuth } from '../../context/AuthContext';
 import { completion } from '../../utils/profile';
 import { initials } from '../../utils/format';
 import { colors, radius, spacing } from '../../theme';
+import { showAlert } from '../../components/AppAlert';
 
 // Summary row below the profile card: label + (+/edit) button + value
 function SummaryRow({ label, value, empty, onPress }) {
@@ -36,6 +39,25 @@ export default function ProfileSetupScreen({ navigation }) {
   const identityVerified = user.identity_status === 'verified';
   const go = (name) => () => navigation.navigate(name);
 
+  // Pick up changes made on the other screens / the server (photo, KYC status, ...) when this tab is shown
+  useFocusEffect(
+    useCallback(() => {
+      refreshProfile().catch(() => {});
+    }, [refreshProfile])
+  );
+
+  // Payout details need a verified identity: if KYC is pending, say so and open the KYC screen
+  const openPayout = () => {
+    if (identityVerified) {
+      navigation.navigate('Payout');
+      return;
+    }
+    showAlert('Complete KYC first', 'Your KYC is pending. Please complete identity verification before adding payout details.', [
+      { text: 'Not now', style: 'cancel' },
+      { text: 'Go to KYC', onPress: () => navigation.navigate('Identity') },
+    ]);
+  };
+
   const onRefresh = async () => {
     setRefreshing(true);
     try {
@@ -48,7 +70,7 @@ export default function ProfileSetupScreen({ navigation }) {
   };
 
   const warnIdentity = () =>
-    Alert.alert('Identity not verified', 'Verify your identity with DigiLocker and a live selfie to get more bookings.', [
+    showAlert('Identity not verified', 'Verify your identity with DigiLocker and a live selfie to get more bookings.', [
       { text: 'Later', style: 'cancel' },
       { text: 'Verify now', onPress: go('Identity') },
     ]);
@@ -62,12 +84,15 @@ export default function ProfileSetupScreen({ navigation }) {
     <Screen refreshing={refreshing} onRefresh={onRefresh}>
             <View style={styles.topBar}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Image source={require('../../../assets/logo-mark.png')} style={styles.brandLogo} resizeMode="contain" />
-          <Text style={styles.brandText}>ZATRIUM</Text>
+          <Image source={require('../../../assets/wordmark.jpg')} style={styles.wordmark} resizeMode="contain" />
         </View>
         <Pressable onPress={() => setMenuOpen(true)} style={styles.menuAvatar}>
           {user.photo_url ? (
-            <Image source={{ uri: user.photo_url }} style={styles.menuAvatarImg} />
+            <AuthImage
+              uri={user.photo_url}
+              style={styles.menuAvatarImg}
+              placeholder={<Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{initials(user.name)}</Text>}
+            />
           ) : (
             <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{initials(user.name)}</Text>
           )}
@@ -83,7 +108,12 @@ export default function ProfileSetupScreen({ navigation }) {
           <Pressable onPress={go('ProfilePhoto')}>
             <View style={styles.avatarRing}>
               {user.photo_url ? (
-                <Image source={{ uri: user.photo_url }} style={styles.avatarImg} />
+                <AuthImage
+                  uri={user.photo_url}
+                  fallbackUri={user.photo_local}
+                  style={styles.avatarImg}
+                  placeholder={<Text style={styles.avatarLetter}>{(user.name || '?').trim()[0]?.toUpperCase()}</Text>}
+                />
               ) : (
                 <Text style={styles.avatarLetter}>{(user.name || '?').trim()[0]?.toUpperCase()}</Text>
               )}
@@ -156,14 +186,14 @@ export default function ProfileSetupScreen({ navigation }) {
           title="Email verification"
           text="Confirm the email from signup. Adds profile weight."
           status={done.email ? 'done' : 'todo'}
-          onPress={() => Alert.alert('Email verification', done.email ? 'Your email is verified.' : 'Check your inbox for the verification link we sent at signup.')}
+          onPress={() => showAlert('Email verification', done.email ? 'Your email is verified.' : 'Check your inbox for the verification link we sent at signup.')}
         />
         <ActionCard
           highlight={!done.payout}
           title="Payout details"
           text={user.payout_summary || 'UPI or bank account so we can pay you later.'}
           status={done.payout ? 'done' : 'recommended'}
-          onPress={go('Payout')}
+          onPress={openPayout}
         />
       </Group>
 
@@ -184,7 +214,7 @@ export default function ProfileSetupScreen({ navigation }) {
       </Group>
 
       <Group title="More about me" subtitle="Share a short bio and links to your social media or website.">
-        <ActionCard title="More about me" text="Both sections are optional." status={done.bio ? 'done' : 'optional'} onPress={go('EditAbout')} />
+        <ActionCard title="More about me" text="Add a short bio or links to tell hirers more about you." status={done.bio ? 'done' : 'optional'} onPress={go('EditAbout')} />
       </Group>
 
       <Group title="What you do" subtitle="Roles you can take, and the events you fit.">
@@ -234,6 +264,7 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.lg },
   brandLogo: { width: 30, height: 30 },
   brandText: { fontSize: 15, fontWeight: '800', letterSpacing: 1.5, color: colors.navy },
+  wordmark: { width: 112, height: 32 },
   menuAvatar: {
     width: 36,
     height: 36,

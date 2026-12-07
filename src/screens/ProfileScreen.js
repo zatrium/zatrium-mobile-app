@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Avatar, Button, Card, Chip, Header, Input, Screen, SectionTitle, VerifiedTag } from '../components';
 import { useAuth } from '../context/AuthContext';
 import { errorMessage } from '../api/client';
 import { CITIES, ROLES } from '../config';
 import { colors, font, spacing } from '../theme';
+import { showAlert } from '../components/AppAlert';
 
 const AVAILABILITY = ['Weekdays', 'Weekends', 'Any day'];
 
@@ -23,9 +24,9 @@ export default function ProfileScreen() {
   const toggleRole = (r) => setRoles((prev) => (prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]));
 
   const save = async () => {
-    if (name.trim().length < 2) return Alert.alert('Enter your name');
+    if (name.trim().length < 2) return showAlert('Enter your name');
     if (!isStaff && gstin && !/^[0-9A-Z]{15}$/.test(gstin.toUpperCase())) {
-      return Alert.alert('Invalid GSTIN', 'Enter a 15-character GSTIN.');
+      return showAlert('Invalid GSTIN', 'Enter a 15-character GSTIN.');
     }
     setSaving(true);
     try {
@@ -34,16 +35,16 @@ export default function ProfileScreen() {
           ? { name: name.trim(), city, roles, availability }
           : { name: name.trim(), city, company: company.trim(), gstin: gstin.toUpperCase() }
       );
-      Alert.alert('Profile saved ✅');
+      showAlert('Profile saved ✅');
     } catch (err) {
-      Alert.alert('Could not save', errorMessage(err));
+      showAlert('Could not save', errorMessage(err));
     } finally {
       setSaving(false);
     }
   };
 
   const confirmLogout = () =>
-    Alert.alert('Logout?', 'You will be signed out.', [
+    showAlert('Logout?', 'You will be signed out.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Logout', style: 'destructive', onPress: logout },
     ]);

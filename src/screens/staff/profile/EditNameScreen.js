@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { Alert } from 'react-native';
 import { Input } from '../../../components';
 import { FormCard } from '../../../components/ProfileBits';
 import FormScreen from '../../../components/FormScreen';
 import { useAuth } from '../../../context/AuthContext';
+import { showAlert } from '../../../components/AppAlert';
 
 // Opened from the pencil on the profile card
 export default function EditNameScreen({ navigation }) {
@@ -12,7 +12,7 @@ export default function EditNameScreen({ navigation }) {
 
   const save = async () => {
     if (name.trim().length < 2) {
-      Alert.alert('Please enter your name');
+      showAlert('Please enter your name');
       return false;
     }
     await updateProfile({ name: name.trim() });

@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform, Text } from 'react-native';
 import { Button, Header, Screen } from '../../components';
 import OtpInput from '../../components/OtpInput';
 import { useAuth } from '../../context/AuthContext';
 import { auth } from '../../api/services';
 import { errorMessage } from '../../api/client';
 import { font, spacing } from '../../theme';
+import { showAlert } from '../../components/AppAlert';
 
 const RESEND_SECONDS = 30;
 
@@ -22,9 +23,9 @@ export default function VerifyEmailScreen() {
     try {
       await auth.sendEmailOtp();
       setWait(RESEND_SECONDS);
-      if (!quiet) Alert.alert('Code sent', `We have emailed a new code to ${user.email}.`);
+      if (!quiet) showAlert('Code sent', `We have emailed a new code to ${user.email}.`);
     } catch (err) {
-      Alert.alert('Could not send the code', errorMessage(err));
+      showAlert('Could not send the code', errorMessage(err));
     }
   };
 
@@ -71,7 +72,7 @@ export default function VerifyEmailScreen() {
           {wait > 0 ? (
             `Resend code in ${wait}s`
           ) : (
-            <Text style={{ color: '#1C3CCD', fontWeight: '800' }} onPress={() => send(false)}>
+            <Text style={{ color: '#00417E', fontWeight: '800' }} onPress={() => send(false)}>
               Resend code
             </Text>
           )}

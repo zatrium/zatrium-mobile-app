@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Button, Card, EmptyState, ErrorState, Header, InfoRow, Loading, Screen } from '../../components';
 import { staff } from '../../api/services';
 import { errorMessage } from '../../api/client';
 import useAsync from '../../utils/useAsync';
 import { formatDate, formatINR, parseISODate } from '../../utils/format';
 import { colors, font, radius, spacing } from '../../theme';
+import { showAlert } from '../../components/AppAlert';
 
 function DateBlock({ iso }) {
   const d = parseISODate(iso);
@@ -23,7 +24,7 @@ export default function JobsScreen() {
   const [busyId, setBusyId] = useState(null);
 
   const confirm = (job) => {
-    Alert.alert('Confirm this assignment?', `${job.event_name}\n${formatDate(job.date)} · ${job.venue}\n\nPay: ${formatINR(job.pay)}`, [
+    showAlert('Confirm this assignment?', `${job.event_name}\n${formatDate(job.date)} · ${job.venue}\n\nPay: ${formatINR(job.pay)}`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Confirm',
@@ -31,10 +32,10 @@ export default function JobsScreen() {
           setBusyId(job.id);
           try {
             await staff.confirmJob(job.id);
-            Alert.alert('Confirmed ✅', 'Find your OTPs and details in the “My work” tab.');
+            showAlert('Confirmed ✅', 'Find your OTPs and details in the “My work” tab.');
             await reload();
           } catch (err) {
-            Alert.alert('Could not confirm', errorMessage(err));
+            showAlert('Could not confirm', errorMessage(err));
           } finally {
             setBusyId(null);
           }

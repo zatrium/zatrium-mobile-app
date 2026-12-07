@@ -1,11 +1,12 @@
 import React from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../../../components';
 import { FormCard } from '../../../components/ProfileBits';
 import FormScreen from '../../../components/FormScreen';
 import { useAuth } from '../../../context/AuthContext';
 import { colors, font, spacing } from '../../../theme';
+import { showAlert } from '../../../components/AppAlert';
 
 // List of the languages the staff member has added. Each one is added / edited on the "Add a language" screen.
 export default function EditLanguagesScreen({ navigation }) {
@@ -13,14 +14,14 @@ export default function EditLanguagesScreen({ navigation }) {
   const languages = user.languages || [];
 
   const remove = (name) =>
-    Alert.alert('Remove language?', name, [
+    showAlert('Remove language?', name, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
         style: 'destructive',
         onPress: () =>
           updateProfile({ languages: languages.filter((l) => l.name !== name) }).catch(() =>
-            Alert.alert('Could not remove language')
+            showAlert('Could not remove language')
           ),
       },
     ]);

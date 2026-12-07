@@ -1,7 +1,7 @@
 export const colors = {
-  primary: '#1C3CCD',
-  primaryDark: '#142A96',
-  primaryLight: '#E8ECFC',
+  primary: '#00417E', // same blue as the web app and the profile screens
+  primaryDark: '#002F5C',
+  primaryLight: '#E6EFFA',
   navy: '#00417E', // dark blue used on the profile card / web dashboard
   navyLight: '#E6EFFA',
   amber: '#F5B400',

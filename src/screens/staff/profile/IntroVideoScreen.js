@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../../../components';
@@ -10,6 +10,7 @@ import { staff } from '../../../api/services';
 import { errorMessage } from '../../../api/client';
 import { MEDIA_LIMITS } from '../../../config';
 import { colors, font, spacing } from '../../../theme';
+import { showAlert } from '../../../components/AppAlert';
 
 const { videoMinSec, videoMaxSec } = MEDIA_LIMITS;
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.round(ms / 1000) % 60).padStart(2, '0')}`;
@@ -26,7 +27,7 @@ export default function IntroVideoScreen({ navigation }) {
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Camera permission needed', 'Allow camera access in your phone settings to record your video.');
+        showAlert('Camera permission needed', 'Allow camera access in your phone settings to record your video.');
         return;
       }
       const res = await ImagePicker.launchCameraAsync({
@@ -34,21 +35,28 @@ export default function IntroVideoScreen({ navigation }) {
         videoMaxDuration: videoMaxSec,
         cameraType: ImagePicker.CameraType?.front,
         quality: 0.7,
+        videoQuality: ImagePicker.UIImagePickerControllerQualityType?.Medium, // smaller files upload faster
       });
       if (res.canceled) return;
       const a = res.assets[0];
       if (a.duration != null && a.duration < videoMinSec * 1000) {
-        Alert.alert('Video too short', `Please record at least ${videoMinSec} seconds.`);
+        showAlert('Video too short', `Please record at least ${videoMinSec} seconds.`);
         return;
       }
-      setVideo({ uri: a.uri, duration: a.duration });
+      const maxBytes = user.intro_video_max_bytes;
+      if (maxBytes && a.fileSize && a.fileSize > maxBytes) {
+        const mb = (n) => (n / (1024 * 1024)).toFixed(1);
+        showAlert('Video is too large', `This video is ${mb(a.fileSize)} MB. The limit is ${mb(maxBytes)} MB. Please record a shorter video.`);
+        return;
+      }
+      setVideo({ uri: a.uri, duration: a.duration, size: a.fileSize });
     } catch (err) {
-      Alert.alert('Could not open the camera', errorMessage(err));
+      showAlert('Could not open the camera', errorMessage(err));
     }
   };
 
   const save = async () => {
-    const res = await staff.uploadIntroVideo(video.uri);
+    const res = await staff.uploadIntroVideo(video.uri, { exists: status === 'in_review' || status === 'approved' });
     patchLocal({ intro_video_status: res?.status || 'in_review' });
   };
 

@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { Alert, Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../../../components';
+import AuthImage from '../../../components/AuthImage';
 import { FormCard } from '../../../components/ProfileBits';
 import FormScreen from '../../../components/FormScreen';
 import { useAuth } from '../../../context/AuthContext';
 import { staff } from '../../../api/services';
 import { errorMessage } from '../../../api/client';
 import { colors, font, spacing } from '../../../theme';
+import { showAlert } from '../../../components/AppAlert';
 
 export default function ProfilePhotoScreen({ navigation }) {
   const { user, patchLocal } = useAuth();
@@ -22,7 +24,7 @@ export default function ProfilePhotoScreen({ navigation }) {
       if (fromCamera) {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert('Camera permission needed', 'Allow camera access in your phone settings to take a photo.');
+          showAlert('Camera permission needed', 'Allow camera access in your phone settings to take a photo.');
           return;
         }
         res = await ImagePicker.launchCameraAsync(options);
@@ -31,13 +33,13 @@ export default function ProfilePhotoScreen({ navigation }) {
       }
       if (!res.canceled) setPicked(res.assets[0].uri);
     } catch (err) {
-      Alert.alert(fromCamera ? 'Could not open the camera' : 'Could not open your gallery', errorMessage(err));
+      showAlert(fromCamera ? 'Could not open the camera' : 'Could not open your gallery', errorMessage(err));
     }
   };
 
   const save = async () => {
     const url = await staff.uploadPhoto(picked);
-    patchLocal({ photo_url: url });
+    patchLocal({ photo_url: url, photo_local: picked });
   };
 
   return (
@@ -64,7 +66,7 @@ export default function ProfilePhotoScreen({ navigation }) {
 
         <View style={styles.preview}>
           {shown ? (
-            <Image source={{ uri: shown }} style={styles.image} />
+            <AuthImage uri={shown} fallbackUri={user.photo_local} style={styles.image} />
           ) : (
             <Ionicons name="person" size={72} color="#B8C7DA" />
           )}

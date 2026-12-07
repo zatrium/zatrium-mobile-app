@@ -3,7 +3,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../../components';
-import { colors, radius, spacing } from '../../theme';
+import { colors, spacing } from '../../theme';
 
 const POINTS = [
   { icon: 'shield-checkmark', text: 'Aadhaar-verified event staff' },
@@ -11,14 +11,12 @@ const POINTS = [
   { icon: 'keypad', text: 'On-site tracking with entry/exit OTP' },
 ];
 
+// First screen: website wordmark, same blue as the rest of the app, same button text as the website
 export default function WelcomeScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.root}>
       <View style={styles.top}>
-        <View style={styles.logo}>
-          <Image source={require('../../../assets/logo-mark.png')} style={styles.logoImg} resizeMode="contain" />
-        </View>
-        <Text style={styles.brand}>Zatrium</Text>
+        <Image source={require('../../../assets/wordmark.jpg')} style={styles.wordmark} resizeMode="contain" />
         <Text style={styles.h1}>Event staff,{'\n'}booked in minutes.</Text>
         <Text style={styles.sub}>For exhibitions, trade shows, conferences and brand activations in Delhi NCR and Mumbai.</Text>
 
@@ -35,10 +33,10 @@ export default function WelcomeScreen({ navigation }) {
       </View>
 
       <View style={styles.bottom}>
-        <Button title="Hire Staff" icon="people" onPress={() => navigation.navigate('Signup', { role: 'hirer' })} style={{ backgroundColor: '#fff' }} variant="ghost" />
-        <Button title="Join as Staff" icon="sparkles" onPress={() => navigation.navigate('Signup', { role: 'staff' })} variant="outline" color="#fff" style={styles.outlineLight} />
+        <Button title="Register as Hirer" icon="people" onPress={() => navigation.navigate('Signup', { role: 'hirer' })} />
+        <Button title="Register as Staff" icon="sparkles" variant="outline" onPress={() => navigation.navigate('Signup', { role: 'staff' })} />
         <Text style={styles.login} onPress={() => navigation.navigate('Login', { role: 'hirer' })}>
-          Already have an account? <Text style={{ fontWeight: '800', textDecorationLine: 'underline' }}>Sign in</Text>
+          Already have an account? <Text style={{ fontWeight: '800', color: colors.primary }}>Sign in</Text>
         </Text>
       </View>
     </SafeAreaView>
@@ -46,31 +44,14 @@ export default function WelcomeScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.primary, justifyContent: 'space-between' },
+  root: { flex: 1, backgroundColor: '#fff', justifyContent: 'space-between' },
   top: { padding: spacing.xl, paddingTop: spacing.xxl },
-  logo: {
-    width: 56,
-    height: 56,
-    borderRadius: radius.md,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logoImg: { width: 36, height: 36 },
-  brand: { color: '#fff', fontSize: 16, fontWeight: '700', marginTop: spacing.md, opacity: 0.9 },
-  h1: { color: '#fff', fontSize: 38, fontWeight: '900', marginTop: spacing.xl, lineHeight: 44 },
-  sub: { color: '#DCE3FF', fontSize: 15, marginTop: spacing.md, lineHeight: 22 },
+  wordmark: { width: 190, height: 54, marginLeft: -4 },
+  h1: { color: colors.primary, fontSize: 38, fontWeight: '900', marginTop: spacing.xl, lineHeight: 44 },
+  sub: { color: colors.muted, fontSize: 15, marginTop: spacing.md, lineHeight: 22 },
   point: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  pointIcon: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pointText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  pointIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
+  pointText: { color: colors.text, fontSize: 14, fontWeight: '600' },
   bottom: { padding: spacing.xl, gap: spacing.md },
-  outlineLight: { borderColor: '#fff' },
-  login: { color: '#DCE3FF', textAlign: 'center', marginTop: spacing.sm, fontSize: 14 },
+  login: { color: colors.muted, textAlign: 'center', marginTop: spacing.sm, fontSize: 14 },
 });

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { Avatar, Button, Card, ErrorState, Header, InfoRow, Loading, Screen, SectionTitle, StatusBadge } from '../../components';
 import { hirer } from '../../api/services';
 import { errorMessage } from '../../api/client';
 import useAsync from '../../utils/useAsync';
 import { formatDate, formatINR } from '../../utils/format';
 import { colors, font, radius, spacing } from '../../theme';
+import { showAlert } from '../../components/AppAlert';
 
 export function OtpBox({ label, code, hint }) {
   return (
@@ -36,14 +37,14 @@ export default function BookingDetailScreen({ navigation, route }) {
       await hirer.payBooking(id);
       await reload();
     } catch (err) {
-      Alert.alert('Payment failed', errorMessage(err));
+      showAlert('Payment failed', errorMessage(err));
     } finally {
       setPaying(false);
     }
   };
 
   const openInvoice = () => {
-    if (b?.invoice_url) Linking.openURL(b.invoice_url).catch(() => Alert.alert('Could not open the invoice'));
+    if (b?.invoice_url) Linking.openURL(b.invoice_url).catch(() => showAlert('Could not open the invoice'));
   };
 
   return (

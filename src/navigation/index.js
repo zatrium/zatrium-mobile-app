@@ -13,6 +13,8 @@ import LoginScreen from '../screens/auth/LoginScreen';
 import SignupScreen from '../screens/auth/SignupScreen';
 import LoginOtpScreen from '../screens/auth/LoginOtpScreen';
 import SignupOtpScreen from '../screens/auth/SignupOtpScreen';
+import SignupDetailsScreen from '../screens/auth/SignupDetailsScreen';
+import ChooseRoleScreen from '../screens/auth/ChooseRoleScreen';
 import VerifyEmailScreen from '../screens/auth/VerifyEmailScreen';
 
 import HirerHomeScreen from '../screens/hirer/HirerHomeScreen';
@@ -121,7 +123,9 @@ export default function RootNavigator() {
             <Stack.Screen name="Login" component={LoginScreen} />
             <Stack.Screen name="LoginOtp" component={LoginOtpScreen} />
             <Stack.Screen name="Signup" component={SignupScreen} />
+            <Stack.Screen name="ChooseRole" component={ChooseRoleScreen} />
             <Stack.Screen name="SignupOtp" component={SignupOtpScreen} />
+            <Stack.Screen name="SignupDetails" component={SignupDetailsScreen} />
           </>
         ) : !user.email_verified ? (
           <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />

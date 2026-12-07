@@ -1,19 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Text } from 'react-native';
+import { Text } from 'react-native';
 import { Button, Header, Screen } from '../../components';
 import OtpInput from '../../components/OtpInput';
-import { useAuth } from '../../context/AuthContext';
 import { auth } from '../../api/services';
 import { errorMessage } from '../../api/client';
 import { colors, font, spacing } from '../../theme';
+import { showAlert } from '../../components/AppAlert';
 
 const RESEND_SECONDS = 120;
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
-// Sign up, step 2: verify the mobile number, then the account is created
+// Sign up, step 2: verify the mobile number, then the details step follows
 export default function SignupOtpScreen({ navigation, route }) {
-  const { payload } = route.params;
-  const { register } = useAuth();
+  const { phone, role } = route.params;
   const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -33,37 +32,30 @@ export default function SignupOtpScreen({ navigation, route }) {
     setError('');
     setLoading(true);
     try {
-      await auth.verifyPhoneOtp(payload.phone, otp);
+      await auth.verifyPhoneOtp(phone, otp);
+      navigation.replace('SignupDetails', { phone, role });
     } catch (err) {
       setError(errorMessage(err));
-      setLoading(false);
-      return;
-    }
-    try {
-      await register(payload); // navigation switches automatically once the user is set
-    } catch (err) {
-      Alert.alert('Could not create account', errorMessage(err));
-    } finally {
       setLoading(false);
     }
   };
 
   const resend = async () => {
     try {
-      await auth.sendPhoneOtp(payload.phone);
+      await auth.sendPhoneOtp(phone);
       setWait(RESEND_SECONDS);
       setOtp('');
     } catch (err) {
-      Alert.alert('Could not send the code', errorMessage(err));
+      showAlert('Could not send the code', errorMessage(err));
     }
   };
 
   return (
     <Screen>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <>
         <Header
           title="Verify your phone number"
-          subtitle={`We sent a 6-digit code to +91 •••• ${payload.phone.slice(-4)}. It expires in 10 minutes.`}
+          subtitle={`We sent a 6-digit code to +91 •••• ${phone.slice(-4)}. It expires in 10 minutes.`}
           onBack={() => navigation.goBack()}
         />
 
@@ -83,7 +75,7 @@ export default function SignupOtpScreen({ navigation, route }) {
         <Text style={[font.small, { textAlign: 'center', marginTop: spacing.lg }]} onPress={() => navigation.goBack()}>
           Change number
         </Text>
-      </KeyboardAvoidingView>
+      </>
     </Screen>
   );
 }

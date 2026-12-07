@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useAuth } from '../context/AuthContext';
 import { colors, font, shadow, spacing } from '../theme';
+import { showAlert } from './AppAlert';
 
 // Dropdown under the avatar (like the web header): name, Zatrium ID + Copy, Profile, Change password, Log out.
 export default function ProfileMenu({ visible, onClose }) {
@@ -23,13 +24,13 @@ export default function ProfileMenu({ visible, onClose }) {
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), 1500);
     } catch (e) {
-      Alert.alert('Could not copy', 'Please try again.');
+      showAlert('Could not copy', 'Please try again.');
     }
   };
 
   const changePassword = () => {
     onClose();
-    Alert.alert('Change password', 'This feature will be available shortly.');
+    showAlert('Change password', 'This feature will be available shortly.');
   };
 
   const signOut = () => {

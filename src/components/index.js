@@ -1,6 +1,8 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,21 +20,24 @@ import { initials } from '../utils/format';
 export function Screen({ children, scroll = true, refreshing, onRefresh, edges = ['top'], style, footer }) {
   return (
     <SafeAreaView style={[styles.screen, style]} edges={edges}>
-      {scroll ? (
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.primary} /> : undefined
-          }
-        >
-          {children}
-        </ScrollView>
-      ) : (
-        <View style={styles.scrollContent}>{children}</View>
-      )}
-      {footer}
+      {/* Keeps the focused field above the keyboard (inputs, social links, etc.) */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        {scroll ? (
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.primary} /> : undefined
+            }
+          >
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={styles.scrollContent}>{children}</View>
+        )}
+        {footer}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

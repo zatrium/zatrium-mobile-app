@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Button, Card, ErrorState, Header, InfoRow, Loading, Screen, SectionTitle, StatusBadge } from '../../components';
 import { OtpBox } from '../hirer/BookingDetailScreen';
 import { staff } from '../../api/services';
@@ -8,6 +8,7 @@ import { USE_MOCK } from '../../config';
 import useAsync from '../../utils/useAsync';
 import { formatDate, formatINR } from '../../utils/format';
 import { colors, font, spacing } from '../../theme';
+import { showAlert } from '../../components/AppAlert';
 
 export default function AssignmentDetailScreen({ navigation, route }) {
   const { id } = route.params;
@@ -20,7 +21,7 @@ export default function AssignmentDetailScreen({ navigation, route }) {
       await staff.demoAdvance(id);
       await reload();
     } catch (err) {
-      Alert.alert('Error', errorMessage(err));
+      showAlert('Error', errorMessage(err));
     } finally {
       setBusy(false);
     }

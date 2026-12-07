@@ -89,10 +89,10 @@ export function AuthProvider({ children }) {
   // Save to the backend and then update the state
   const updateProfile = useCallback(
     async (patch) => {
-      await profile.save(patch);
+      await profile.save(patch, user?.id);
       patchLocal(patch);
     },
-    [patchLocal]
+    [patchLocal, user?.id]
   );
 
   const refreshProfile = useCallback(async () => {

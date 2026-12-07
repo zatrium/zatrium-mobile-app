@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Input } from '../../../components';
 import { FieldLabel } from '../../../components/ProfileBits';
@@ -7,6 +7,7 @@ import FormScreen from '../../../components/FormScreen';
 import { useAuth } from '../../../context/AuthContext';
 import { LANGUAGES, LANGUAGE_LEVELS } from '../../../config';
 import { colors, font, radius, spacing } from '../../../theme';
+import { showAlert } from '../../../components/AppAlert';
 
 // "Add a language": search + pick one language, choose a level, save.
 // Pass route.params.editing = 'Hindi' to edit an existing entry.
@@ -29,11 +30,11 @@ export default function AddLanguageScreen({ navigation, route }) {
 
   const save = async () => {
     if (!language) {
-      Alert.alert('Pick a language');
+      showAlert('Pick a language');
       return false;
     }
     if (!level) {
-      Alert.alert('Pick your level');
+      showAlert('Pick your level');
       return false;
     }
     const others = existing.filter((l) => l.name !== editing && l.name !== language);

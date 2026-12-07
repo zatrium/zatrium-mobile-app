@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Chip } from '../../../components';
 import { FormCard } from '../../../components/ProfileBits';
 import FormScreen from '../../../components/FormScreen';
 import { useAuth } from '../../../context/AuthContext';
 import useCatalog from '../../../utils/useCatalog';
+import { colors } from '../../../theme';
+import { showAlert } from '../../../components/AppAlert';
 
 export default function EditLocationsScreen({ navigation }) {
   const { user, updateProfile } = useAuth();
@@ -15,7 +17,7 @@ export default function EditLocationsScreen({ navigation }) {
 
   const save = async () => {
     if (cities.length === 0) {
-      Alert.alert('Pick at least one city');
+      showAlert('Pick at least one city');
       return false;
     }
     await updateProfile({ work_locations: cities });
@@ -30,6 +32,11 @@ export default function EditLocationsScreen({ navigation }) {
       onSave={save}
     >
       <FormCard>
+        {cities.length > 0 ? (
+          <Text style={{ color: colors.navy, fontSize: 13, fontWeight: '600', marginBottom: 12, lineHeight: 19 }}>
+            You have selected: {[...cities].sort((a, b) => a.localeCompare(b)).join(', ')}
+          </Text>
+        ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {(loading || failed) && workCities.length === 0 ? (
             <Text>{loading ? 'Loading cities…' : 'Could not load the cities. Check your internet and try again.'}</Text>

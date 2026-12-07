@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Alert } from 'react-native';
 import { Button, Input } from '../../../components';
 import { FieldLabel, FormCard } from '../../../components/ProfileBits';
 import FormScreen from '../../../components/FormScreen';
@@ -10,6 +9,7 @@ import { staff } from '../../../api/services';
 import { errorMessage } from '../../../api/client';
 import { USE_MOCK_ACCOUNT } from '../../../config';
 import { colors, font, spacing } from '../../../theme';
+import { showAlert } from '../../../components/AppAlert';
 
 // Identity verification: the staff member types their name exactly as on Aadhaar, then "Continue KYC"
 // starts DigiLocker + live selfie (the backend gives a URL that opens in the browser).
@@ -34,7 +34,28 @@ export default function IdentityScreen({ navigation }) {
       identity_status: isVerified ? 'verified' : 'in_review',
       ...(isVerified ? { aadhaar_verified: true } : {}),
     });
-    if (res.url) await Linking.openURL(res.url);
+    if (res.url) {
+      await Linking.openURL(res.url);
+    } else if (!isVerified) {
+      showAlert(
+        'KYC started',
+        'Your identity check has been created. Finish DigiLocker and the selfie step to complete it, then tap "Refresh status" here.'
+      );
+    }
+    return false; // stay on this screen so the status stays visible (do not jump back to the profile)
+  };
+
+  const refreshStatus = async () => {
+    setBusy(true);
+    try {
+      const res = await staff.identityStatus();
+      patchLocal({ identity_status: res.status, ...(res.status === 'verified' ? { aadhaar_verified: true } : {}) });
+      if (res.status !== 'verified') showAlert('Still in progress', 'Your verification is not complete yet.');
+    } catch (err) {
+      showAlert('Could not check the status', errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
   };
 
   // Mock mode only: there is no DigiLocker, so this button marks the open check as passed.
@@ -44,7 +65,7 @@ export default function IdentityScreen({ navigation }) {
       await staff.demoVerifyIdentity();
       patchLocal({ identity_status: 'verified', aadhaar_verified: true });
     } catch (err) {
-      Alert.alert('Could not verify', errorMessage(err));
+      showAlert('Could not verify', errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -91,6 +112,17 @@ export default function IdentityScreen({ navigation }) {
             <Text style={[font.body, { color: colors.muted, marginTop: spacing.lg, lineHeight: 20 }]}>
               This check is still open. Continue to finish DigiLocker and the selfie.
             </Text>
+          ) : null}
+
+          {!USE_MOCK_ACCOUNT && status === 'in_review' ? (
+            <Button
+              title="Refresh status"
+              variant="outline"
+              color={colors.navy}
+              onPress={refreshStatus}
+              loading={busy}
+              style={{ marginTop: spacing.xl, borderColor: colors.navy }}
+            />
           ) : null}
 
           {USE_MOCK_ACCOUNT && status === 'in_review' ? (

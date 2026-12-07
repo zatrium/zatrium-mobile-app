@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar, Button, Card, EmptyState, ErrorState, Header, Loading, Screen, VerifiedTag } from '../../components';
 import StickyFooter from '../../components/StickyFooter';
@@ -8,6 +8,7 @@ import { errorMessage } from '../../api/client';
 import useAsync from '../../utils/useAsync';
 import { formatDate, formatINR } from '../../utils/format';
 import { colors, font, spacing } from '../../theme';
+import { showAlert } from '../../components/AppAlert';
 
 export default function StaffPickScreen({ navigation, route }) {
   const { requirement } = route.params;
@@ -34,11 +35,11 @@ export default function StaffPickScreen({ navigation, route }) {
     setPaying(true);
     try {
       const booking = await hirer.createBooking({ requirement, staffIds: selected, total });
-      Alert.alert('Booking confirmed ✅', 'You will find the invoice and OTPs in the booking details.');
+      showAlert('Booking confirmed ✅', 'You will find the invoice and OTPs in the booking details.');
       navigation.popToTop();
       navigation.navigate('BookingDetail', { id: booking.id });
     } catch (err) {
-      Alert.alert('Booking failed', errorMessage(err));
+      showAlert('Booking failed', errorMessage(err));
     } finally {
       setPaying(false);
     }
@@ -50,7 +51,7 @@ export default function StaffPickScreen({ navigation, route }) {
       `${selected.length} staff · ${formatINR(total)}\n\n` +
       (short > 0 ? `Note: you requested ${needed} staff but have selected ${selected.length}.\n\n` : '') +
       'Payment is required upfront to lock your booking.';
-    Alert.alert('Payment confirm karein?', msg, [
+    showAlert('Payment confirm karein?', msg, [
       { text: 'Cancel', style: 'cancel' },
       { text: `Pay ${formatINR(total)}`, onPress: pay },
     ]);

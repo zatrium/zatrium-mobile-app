@@ -1,7 +1,7 @@
 // All API calls go through here. Screens never touch axios directly.
 // USE_MOCK_ACCOUNT covers login / register / profile account fields, USE_MOCK covers the rest (see config.js).
 import api, { unwrap, saveTokens } from './client';
-import { API_WEEK_STARTS_ON, ENDPOINTS, USE_MOCK, USE_MOCK_ACCOUNT } from '../config';
+import { API_BASE_URL, API_WEEK_STARTS_ON, ENDPOINTS, USE_MOCK, USE_MOCK_ACCOUNT } from '../config';
 import { KEYS, getItem, setItem } from './storage';
 import { slimUser } from '../utils/profile';
 import {
@@ -13,6 +13,36 @@ import {
   mockAssignments,
   mockPayouts,
 } from './mock';
+
+// Media URLs from the API: make relative ones absolute, and use https for our own host
+export function absUrl(u) {
+  if (!u) return '';
+  if (u.startsWith('/')) return `${API_BASE_URL}${u}`;
+  const host = API_BASE_URL.replace(/^https?:\/\//, '');
+  return u.startsWith(`http://${host}`) ? u.replace('http://', 'https://') : u;
+}
+
+// Languages and event types have no endpoint yet. They are kept on the phone per account
+// (under their own key, so they survive logout and login).
+const localKey = (id) => `zt_local_${id}`;
+export const localProfile = {
+  async get(id) {
+    try {
+      const raw = await getItem(localKey(id));
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  },
+  async merge(id, patch) {
+    try {
+      const cur = await localProfile.get(id);
+      await setItem(localKey(id), JSON.stringify({ ...cur, ...patch }));
+    } catch (e) {
+      // best effort
+    }
+  },
+};
 
 // Full user shape used by the screens. Account fields come from fromApiUser() below;
 // the staff profile fields stay local until their endpoints are connected.
@@ -68,7 +98,7 @@ export function fromApiUser(u = {}) {
     email_verified: !!u.is_email_verified,
     zatrium_id: u.id,
   };
-  if (u.profile_picture_url) out.photo_url = u.profile_picture_url;
+  if (u.profile_picture_url) out.photo_url = absUrl(u.profile_picture_url);
   if (u.is_kyc_verified) out.identity_status = 'verified';
   return out;
 }
@@ -308,7 +338,10 @@ export const profile = {
       get(ENDPOINTS.myLocations),
     ]);
     const out = {};
-    if (me) Object.assign(out, fromApiUser(me));
+    if (me) {
+      Object.assign(out, fromApiUser(me));
+      Object.assign(out, await localProfile.get(me.id));
+    }
     if (about) {
       out.bio = about.short_bio ?? '';
       out.links = about.links ?? [];
@@ -318,19 +351,28 @@ export const profile = {
       out.weekly_off = (avail.weekly_exclusions || []).map(fromApiDay);
       out.off_dates = [...new Set([...(avail.excluded_dates || []), ...expandRanges(avail.ranges)])].sort();
     }
-    if (diary) out.job_diary = (diary.photos || []).map((p) => ({ id: p.id, url: p.url, description: p.description }));
+    if (diary) out.job_diary = (diary.photos || []).map((p) => ({ id: p.id, url: absUrl(p.url), description: p.description }));
     if (me?.is_kyc_verified) out.identity_status = 'verified';
     else if (kyc) out.identity_status = kycStatus(kyc.status);
     out.payout_set = !!payout;
     out.payout_summary = payout ? `Bank · ${payout.account_number_masked ?? ''}`.trim() : '';
     if (roles) out.roles = (roles.service_roles || []).map((r) => r.name);
-    if (video) out.intro_video_status = video.url ? 'approved' : video.original_name ? 'in_review' : 'none';
+    if (video) {
+      out.intro_video_status = video.url ? 'approved' : video.original_name ? 'in_review' : 'none';
+      out.intro_video_max_bytes = video.max_size_bytes;
+    }
     if (locs) out.work_locations = (locs.work_locations || []).map((l) => l.name);
     return out;
   },
 
   // Saves what changed to the right endpoint. Languages and event types have no endpoint yet, so they stay on the phone.
-  async save(patch) {
+  async save(patch, userId) {
+    if (patch.languages !== undefined || patch.event_types !== undefined) {
+      const keep = {};
+      if (patch.languages !== undefined) keep.languages = patch.languages;
+      if (patch.event_types !== undefined) keep.event_types = patch.event_types;
+      await localProfile.merge(userId, keep);
+    }
     if (USE_MOCK_ACCOUNT) {
       await wait(300);
       return;
@@ -530,7 +572,7 @@ export const staff = {
     return { ...a };
   },
 
-  // Profile photo upload -> returns the photo URL
+  // Profile photo upload -> returns the photo URL. If the reply has no URL, it is read back from the account.
   async uploadPhoto(uri) {
     if (USE_MOCK_ACCOUNT) {
       await wait(500);
@@ -539,16 +581,30 @@ export const staff = {
     const send = (method) => {
       const form = new FormData();
       form.append('profile_picture', { uri, name: 'profile.jpg', type: 'image/jpeg' });
-      return api({ method, url: ENDPOINTS.profilePhoto, data: form, headers: { 'Content-Type': 'multipart/form-data' } });
+      return api({ method, url: ENDPOINTS.profilePhoto, data: form, headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60000 });
     };
     let res;
     try {
       res = await send('post');
     } catch (err) {
-      if (err?.response?.status >= 500 || !err?.response) throw err;
-      res = await send('put'); // a photo already exists: replace it
+      // A photo may already exist: try replacing it. If that fails too, show the first (real) error.
+      if (![400, 405, 409].includes(err?.response?.status)) throw err;
+      try {
+        res = await send('put');
+      } catch (e2) {
+        throw err;
+      }
     }
-    return res.data?.url ?? uri;
+    let url = absUrl(res.data?.url);
+    if (!url) {
+      try {
+        const me = await api.get(ENDPOINTS.me);
+        url = absUrl(me.data?.profile_picture_url);
+      } catch (e) {
+        // fall back to the local file below
+      }
+    }
+    return url || uri;
   },
 
   // Bank account only (the backend has no UPI). The full account number is write-only, the reply is masked.
@@ -576,7 +632,20 @@ export const staff = {
       return { status: 'in_review' };
     }
     const { data } = await api.post(ENDPOINTS.identityStart, { name: aadhaarName });
-    return { status: kycStatus(data?.status), request: data };
+    // The reply has no web link, only digio_request_id + access_token (to be confirmed with the backend).
+    // If a link field is ever added, it is passed on as `url`.
+    return { status: kycStatus(data?.status), request: data, url: data?.url || data?.redirect_url || data?.link || null };
+  },
+
+  // Current KYC status from the backend (used by the "Refresh status" button)
+  async identityStatus() {
+    if (USE_MOCK_ACCOUNT) return { status: 'in_review' };
+    const [me, kyc] = await Promise.all([
+      api.get(ENDPOINTS.me).then((r) => r.data).catch(() => null),
+      api.get(ENDPOINTS.identityStart).then((r) => r.data).catch(() => null),
+    ]);
+    if (me?.is_kyc_verified) return { status: 'verified' };
+    return { status: kycStatus(kyc?.status) };
   },
 
   // Mock mode only (there is no DigiLocker): marks the open identity check as passed.
@@ -586,28 +655,39 @@ export const staff = {
   },
 
   // Intro video. The Zatrium team reviews it before hirers can see it.
-  async uploadIntroVideo(uri) {
+  // exists = the account already has a video (then PUT replaces it, otherwise POST creates it).
+  async uploadIntroVideo(uri, { exists = false } = {}) {
     if (USE_MOCK_ACCOUNT) {
       await wait(900);
       return { status: 'in_review' };
     }
+    const ext = (uri.split('?')[0].split('.').pop() || 'mp4').toLowerCase();
+    const type = { mov: 'video/quicktime', mp4: 'video/mp4', m4v: 'video/mp4', '3gp': 'video/3gpp', webm: 'video/webm' }[ext] || 'video/mp4';
     const send = (method) => {
       const form = new FormData();
-      form.append('video', { uri, name: 'intro.mp4', type: 'video/mp4' });
+      form.append('video', { uri, name: `intro.${ext}`, type });
       return api({
         method,
         url: ENDPOINTS.introVideo,
         data: form,
         headers: { 'Content-Type': 'multipart/form-data' },
-        timeout: 120000,
+        timeout: 240000,
+        maxBodyLength: Infinity,
+        maxContentLength: Infinity,
       });
     };
+    const first = exists ? 'put' : 'post';
     let res;
     try {
-      res = await send('post');
+      res = await send(first);
     } catch (err) {
-      if (err?.response?.status >= 500 || !err?.response) throw err;
-      res = await send('put'); // a video already exists: replace it
+      // wrong guess about an existing video: try the other method. If that fails too, show the first (real) error.
+      if (![400, 405, 409].includes(err?.response?.status)) throw err;
+      try {
+        res = await send(first === 'put' ? 'post' : 'put');
+      } catch (e2) {
+        throw err;
+      }
     }
     return { status: res.data?.url ? 'approved' : 'in_review' };
   },
@@ -622,8 +702,9 @@ export const staff = {
     form.append('image', { uri, name: `diary.${mimeType.split('/')[1] || 'jpg'}`, type: mimeType });
     const { data } = await api.post(ENDPOINTS.diaryPhotos, form, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
     });
-    return { id: data.id, url: data.url ?? uri };
+    return { id: data.id, url: absUrl(data.url) || uri, local: uri };
   },
 
   async removeDiaryPhoto(id) {

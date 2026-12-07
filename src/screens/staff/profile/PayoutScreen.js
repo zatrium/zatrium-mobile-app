@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Input } from '../../../components';
 import { CheckRow, FieldLabel, FormCard, Notice } from '../../../components/ProfileBits';
@@ -6,6 +6,7 @@ import FormScreen from '../../../components/FormScreen';
 import { useAuth } from '../../../context/AuthContext';
 import { staff } from '../../../api/services';
 import { colors, font, radius, spacing } from '../../../theme';
+import { showAlert } from '../../../components/AppAlert';
 
 const MODES = [
   { key: 'upi', label: 'UPI' },
@@ -24,6 +25,15 @@ export default function PayoutScreen({ navigation }) {
   const [ifsc, setIfsc] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [errors, setErrors] = useState({});
+
+  // KYC is mandatory before payout details: if it is pending, say so and open the KYC screen
+  useEffect(() => {
+    if (verified) return;
+    showAlert('Complete KYC first', 'Your KYC is pending. Please complete identity verification before adding payout details.', [
+      { text: 'Not now', style: 'cancel', onPress: () => navigation.goBack() },
+      { text: 'Go to KYC', onPress: () => navigation.replace('Identity') },
+    ]);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filled = method === 'upi' ? upi.trim().length > 0 : holder.trim().length > 0 && acct.length > 0 && ifsc.length > 0;
   const canSave = verified && confirmed && filled;

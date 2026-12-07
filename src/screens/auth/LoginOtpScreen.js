@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Text } from 'react-native';
+import { KeyboardAvoidingView, Platform, Text } from 'react-native';
 import { Button, Header, Screen } from '../../components';
 import OtpInput from '../../components/OtpInput';
 import { useAuth } from '../../context/AuthContext';
 import { auth } from '../../api/services';
 import { errorMessage } from '../../api/client';
 import { colors, font, spacing } from '../../theme';
+import { showAlert } from '../../components/AppAlert';
 
 const RESEND_SECONDS = 120;
 const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -51,7 +52,7 @@ export default function LoginOtpScreen({ navigation, route }) {
       setWait(RESEND_SECONDS);
       setOtp('');
     } catch (err) {
-      Alert.alert('Could not send the code', errorMessage(err));
+      showAlert('Could not send the code', errorMessage(err));
     }
   };
 

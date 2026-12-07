@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
+import AuthImage, { ImageViewer } from '../../../components/AuthImage';
 import { FormCard } from '../../../components/ProfileBits';
 import FormScreen from '../../../components/FormScreen';
 import { useAuth } from '../../../context/AuthContext';
@@ -9,6 +10,7 @@ import { staff } from '../../../api/services';
 import { errorMessage } from '../../../api/client';
 import { MEDIA_LIMITS } from '../../../config';
 import { colors, font, spacing } from '../../../theme';
+import { showAlert } from '../../../components/AppAlert';
 
 const { diaryMax, diaryMaxMB } = MEDIA_LIMITS;
 const OK_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -26,6 +28,8 @@ export default function JobDiaryScreen({ navigation }) {
   const { width } = useWindowDimensions();
   const photos = user.job_diary || [];
   const [busy, setBusy] = useState(false);
+  const [viewing, setViewing] = useState(null); // photo opened full screen
+  const [loadError, setLoadError] = useState('');
 
   // screen padding 16×2 + card padding 16×2 + card border 2 + two gaps of 10
   const tile = Math.floor((width - 32 - 32 - 2 - 20) / 3);
@@ -63,16 +67,16 @@ export default function JobDiaryScreen({ navigation }) {
           problems.add(errorMessage(err));
         }
       }
-      if (problems.size) Alert.alert('Some photos were not added', [...problems].join('\n'));
+      if (problems.size) showAlert('Some photos were not added', [...problems].join('\n'));
     } catch (err) {
-      Alert.alert('Could not open your gallery', errorMessage(err));
+      showAlert('Could not open your gallery', errorMessage(err));
     } finally {
       setBusy(false);
     }
   };
 
   const remove = (photo) =>
-    Alert.alert('Remove this photo?', undefined, [
+    showAlert('Remove this photo?', undefined, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Remove',
@@ -82,7 +86,7 @@ export default function JobDiaryScreen({ navigation }) {
             await staff.removeDiaryPhoto(photo.id);
             patchLocal({ job_diary: photos.filter((p) => p.id !== photo.id) });
           } catch (err) {
-            Alert.alert('Could not remove the photo', errorMessage(err));
+            showAlert('Could not remove the photo', errorMessage(err));
           }
         },
       },
@@ -108,7 +112,19 @@ export default function JobDiaryScreen({ navigation }) {
         <View style={styles.grid}>
           {photos.map((p) => (
             <View key={p.id} style={{ width: tile, height: tile }}>
-              <Image source={{ uri: p.url }} style={[styles.photo, { width: tile, height: tile }]} />
+              <Pressable onPress={() => setViewing(p)}>
+                <AuthImage
+                  uri={p.url}
+                  fallbackUri={p.local}
+                  onFail={setLoadError}
+                  style={[styles.photo, { width: tile, height: tile }]}
+                  placeholder={
+                    <View style={[styles.photo, { width: tile, height: tile, alignItems: 'center', justifyContent: 'center' }]}>
+                      <Ionicons name="image-outline" size={26} color="#B8C7DA" />
+                    </View>
+                  }
+                />
+              </Pressable>
               <Pressable style={styles.removeBtn} onPress={() => remove(p)} hitSlop={6}>
                 <Ionicons name="close" size={14} color={colors.navy} />
               </Pressable>
@@ -122,6 +138,12 @@ export default function JobDiaryScreen({ navigation }) {
           ) : null}
         </View>
       </FormCard>
+      {loadError ? (
+        <Text selectable style={[font.small, { marginTop: spacing.md, fontSize: 10.5 }]}>
+          Could not load the photos from the server:{'\n'}{loadError}
+        </Text>
+      ) : null}
+      <ImageViewer uri={viewing?.url} fallbackUri={viewing?.local} onClose={() => setViewing(null)} />
     </FormScreen>
   );
 }

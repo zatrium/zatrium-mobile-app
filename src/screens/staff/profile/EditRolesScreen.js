@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Chip, Input } from '../../../components';
 import { FieldLabel, FormCard } from '../../../components/ProfileBits';
 import FormScreen from '../../../components/FormScreen';
 import { useAuth } from '../../../context/AuthContext';
 import useCatalog from '../../../utils/useCatalog';
 import { colors, font, spacing } from '../../../theme';
+import { showAlert } from '../../../components/AppAlert';
 
 const toggle = (list, v) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -27,7 +28,7 @@ export default function EditRolesScreen({ navigation }) {
 
   const save = async () => {
     if (roles.length === 0) {
-      Alert.alert('Pick at least one role');
+      showAlert('Pick at least one role');
       return false;
     }
     await updateProfile({ roles });

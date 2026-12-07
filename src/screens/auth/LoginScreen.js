@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Button, Chip, Header, Input, Screen } from '../../components';
 import { useAuth } from '../../context/AuthContext';
 import { auth } from '../../api/services';
 import { errorMessage } from '../../api/client';
 import { USE_MOCK_ACCOUNT } from '../../config';
 import { colors, font, spacing } from '../../theme';
+import { showAlert } from '../../components/AppAlert';
 
 // Same options as the website: log in with email + password, or get a code on the mobile number
 export default function LoginScreen({ navigation, route }) {
@@ -39,7 +40,7 @@ export default function LoginScreen({ navigation, route }) {
         navigation.navigate('LoginOtp', { mode, identifier: phone, role });
       }
     } catch (err) {
-      Alert.alert(mode === 'email' ? 'Could not log in' : 'Could not send the code', errorMessage(err));
+      showAlert(mode === 'email' ? 'Could not log in' : 'Could not send the code', errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -50,11 +51,12 @@ export default function LoginScreen({ navigation, route }) {
       setErrors({ email: 'Enter your email first' });
       return;
     }
+    setErrors({});
     try {
       await auth.requestPasswordReset(email.trim());
-      Alert.alert('Check your email', 'If this email has an account, we have sent a link to reset your password.');
+      showAlert('Check your email', 'If this email has an account, we have sent a link to reset your password.');
     } catch (err) {
-      Alert.alert('Could not send the link', errorMessage(err));
+      showAlert('Could not send the link', errorMessage(err));
     }
   };
 
@@ -89,12 +91,18 @@ export default function LoginScreen({ navigation, route }) {
             <Input
               label="Email"
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(v) => {
+                setEmail(v);
+                setErrors((x) => ({ ...x, email: undefined }));
+              }}
               autoCapitalize="none"
               keyboardType="email-address"
               error={errors.email}
             />
-            <Input label="Password" value={password} onChangeText={setPassword} secureTextEntry error={errors.password} />
+            <Input label="Password" value={password} onChangeText={(v) => {
+                setPassword(v);
+                setErrors((x) => ({ ...x, password: undefined }));
+              }} secureTextEntry error={errors.password} />
             <Text style={styles.forgot} onPress={forgot}>
               Forgot password?
             </Text>
@@ -123,8 +131,8 @@ export default function LoginScreen({ navigation, route }) {
         <Text style={[font.small, styles.link]} onPress={() => setMode(mode === 'email' ? 'phone' : 'email')}>
           {mode === 'email' ? 'Use a code instead' : 'Use email and password instead'}
         </Text>
-        <Text style={[font.small, styles.link]} onPress={() => navigation.replace('Signup', { role })}>
-          Create account
+        <Text style={[font.small, styles.link]} onPress={() => navigation.navigate('ChooseRole')}>
+          Create Account
         </Text>
       </KeyboardAvoidingView>
     </Screen>

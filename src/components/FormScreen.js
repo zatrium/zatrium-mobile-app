@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Screen } from './index';
 import StickyFooter from './StickyFooter';
 import { errorMessage } from '../api/client';
 import { colors, spacing } from '../theme';
+import { showAlert } from './AppAlert';
 
 // Shared layout for the profile edit screens: back link, section label, title, subtitle,
 // content cards and a pinned Skip / Save bar.
@@ -33,7 +34,7 @@ export default function FormScreen({
       const ok = await onSave();
       if (ok !== false) navigation.goBack();
     } catch (err) {
-      Alert.alert(errorTitle, errorMessage(err));
+      showAlert(errorTitle, errorMessage(err));
     } finally {
       setSaving(false);
     }

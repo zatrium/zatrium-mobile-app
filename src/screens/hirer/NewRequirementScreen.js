@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, Chip, Header, Input, Screen, SectionTitle } from '../../components';
 import StickyFooter from '../../components/StickyFooter';
@@ -8,6 +8,7 @@ import { errorMessage } from '../../api/client';
 import { CITIES, ROLES } from '../../config';
 import { nextDays } from '../../utils/format';
 import { colors, font, radius, spacing } from '../../theme';
+import { showAlert } from '../../components/AppAlert';
 
 export default function NewRequirementScreen({ navigation, route }) {
   const days = useMemo(() => nextDays(21), []);
@@ -56,7 +57,7 @@ export default function NewRequirementScreen({ navigation, route }) {
       });
       navigation.navigate('StaffPick', { requirement });
     } catch (err) {
-      Alert.alert('Could not save requirement', errorMessage(err));
+      showAlert('Could not save requirement', errorMessage(err));
     } finally {
       setLoading(false);
     }

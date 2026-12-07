@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../../../components';
 import { FormCard } from '../../../components/ProfileBits';
 import FormScreen from '../../../components/FormScreen';
 import { useAuth } from '../../../context/AuthContext';
 import { colors, font, radius, spacing } from '../../../theme';
+import { showAlert } from '../../../components/AppAlert';
 
 const MAX_BIO = 200;
 const MAX_LINKS = 5;
@@ -33,7 +34,7 @@ export default function EditAboutScreen({ navigation }) {
     for (const raw of links) {
       const u = cleanUrl(raw);
       if (u === null) {
-        Alert.alert('Check your links', `“${raw.trim()}” does not look like a valid URL.`);
+        showAlert('Check your links', `“${raw.trim()}” does not look like a valid URL.`);
         return false;
       }
       if (u) cleaned.push(u);
@@ -42,7 +43,7 @@ export default function EditAboutScreen({ navigation }) {
   };
 
   return (
-    <FormScreen section="Your media gallery" title="More about me" subtitle="Both sections are optional." navigation={navigation} onSave={save}>
+    <FormScreen section="Your media gallery" title="More about me" subtitle="Add a short bio or links to tell hirers more about you." navigation={navigation} onSave={save}>
       <FormCard title="Short Bio" text="Write a short introduction about yourself, your experience, interests or skills">
         <TextInput
           value={bio}
