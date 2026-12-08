@@ -16,7 +16,7 @@ export default function WelcomeScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.root}>
       <View style={styles.top}>
-        <Image source={require('../../../assets/wordmark.jpg')} style={styles.wordmark} resizeMode="contain" />
+        <Image source={require('../../../assets/wordmark.png')} style={styles.wordmark} resizeMode="contain" />
         <Text style={styles.h1}>Event staff,{'\n'}booked in minutes.</Text>
         <Text style={styles.sub}>For exhibitions, trade shows, conferences and brand activations in Delhi NCR and Mumbai.</Text>
 
@@ -46,7 +46,7 @@ export default function WelcomeScreen({ navigation }) {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#fff', justifyContent: 'space-between' },
   top: { padding: spacing.xl, paddingTop: spacing.xxl },
-  wordmark: { width: 190, height: 54, marginLeft: -4 },
+  wordmark: { width: 220, height: 35 },
   h1: { color: colors.primary, fontSize: 38, fontWeight: '900', marginTop: spacing.xl, lineHeight: 44 },
   sub: { color: colors.muted, fontSize: 15, marginTop: spacing.md, lineHeight: 22 },
   point: { flexDirection: 'row', alignItems: 'center', gap: 10 },

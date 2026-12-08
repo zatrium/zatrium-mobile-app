@@ -84,7 +84,7 @@ export default function ProfileSetupScreen({ navigation }) {
     <Screen refreshing={refreshing} onRefresh={onRefresh}>
             <View style={styles.topBar}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Image source={require('../../../assets/wordmark.jpg')} style={styles.wordmark} resizeMode="contain" />
+          <Image source={require('../../../assets/wordmark.png')} style={styles.wordmark} resizeMode="contain" />
         </View>
         <Pressable onPress={() => setMenuOpen(true)} style={styles.menuAvatar}>
           {user.photo_url ? (
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.lg },
   brandLogo: { width: 30, height: 30 },
   brandText: { fontSize: 15, fontWeight: '800', letterSpacing: 1.5, color: colors.navy },
-  wordmark: { width: 112, height: 32 },
+  wordmark: { width: 126, height: 20 },
   menuAvatar: {
     width: 36,
     height: 36,

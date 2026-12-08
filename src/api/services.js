@@ -358,7 +358,8 @@ export const profile = {
     out.payout_summary = payout ? `Bank · ${payout.account_number_masked ?? ''}`.trim() : '';
     if (roles) out.roles = (roles.service_roles || []).map((r) => r.name);
     if (video) {
-      out.intro_video_status = video.url ? 'approved' : video.original_name ? 'in_review' : 'none';
+      // the backend has no review status: a stored video counts as uploaded
+      out.intro_video_status = video.url || video.original_name ? 'approved' : 'none';
       out.intro_video_max_bytes = video.max_size_bytes;
     }
     if (locs) out.work_locations = (locs.work_locations || []).map((l) => l.name);
@@ -661,8 +662,8 @@ export const staff = {
       await wait(900);
       return { status: 'in_review' };
     }
-    const ext = (uri.split('?')[0].split('.').pop() || 'mp4').toLowerCase();
-    const type = { mov: 'video/quicktime', mp4: 'video/mp4', m4v: 'video/mp4', '3gp': 'video/3gpp', webm: 'video/webm' }[ext] || 'video/mp4';
+    const ext = 'mp4'; // the backend accepts MP4 only
+    const type = 'video/mp4';
     const send = (method) => {
       const form = new FormData();
       form.append('video', { uri, name: `intro.${ext}`, type });
@@ -689,7 +690,7 @@ export const staff = {
         throw err;
       }
     }
-    return { status: res.data?.url ? 'approved' : 'in_review' };
+    return { status: 'approved' };
   },
 
   // Job diary photos. Returns {id, url}.

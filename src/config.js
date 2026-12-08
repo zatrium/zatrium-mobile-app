@@ -10,8 +10,7 @@ export const USE_MOCK = true;
 export const API_BASE_URL = 'https://app-zatrium.fullstackconsultants.in';
 
 // How the backend numbers weekdays in weekly_exclusions: 'monday' (Mon = 0 ... Sun = 6) or 'sunday' (Sun = 0 ... Sat = 6).
-// Confirm with the backend; flip this one value if the days come out shifted.
-export const API_WEEK_STARTS_ON = 'monday';
+export const API_WEEK_STARTS_ON = 'sunday'; // confirmed by the backend: Sunday = 0 ... Saturday = 6
 
 // Public prefix of auth calls, used by the 401 handler to skip token refresh for them.
 export const AUTH_PUBLIC_PATHS = ['/api/v1/auth/login', '/api/v1/auth/register', '/api/v1/auth/token/refresh', '/api/v1/auth/send-otp', '/api/v1/auth/verify-otp', '/api/v1/auth/password-reset'];

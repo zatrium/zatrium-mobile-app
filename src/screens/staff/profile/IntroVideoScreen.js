@@ -43,7 +43,16 @@ export default function IntroVideoScreen({ navigation }) {
         showAlert('Video too short', `Please record at least ${videoMinSec} seconds.`);
         return;
       }
-      const maxBytes = user.intro_video_max_bytes;
+      if (a.duration != null && a.duration > (videoMaxSec + 1) * 1000) {
+        showAlert('Video too long', `Please keep the video under ${videoMaxSec} seconds.`);
+        return;
+      }
+      const ext = (a.uri.split('?')[0].split('.').pop() || '').toLowerCase();
+      if (['mov', '3gp', 'webm', 'avi', 'mkv'].includes(ext) && a.mimeType !== 'video/mp4') {
+        showAlert('Video format not supported', 'Only MP4 videos can be uploaded. Please record the video again.');
+        return;
+      }
+      const maxBytes = user.intro_video_max_bytes || 52428800; // 50 MB default on the server
       if (maxBytes && a.fileSize && a.fileSize > maxBytes) {
         const mb = (n) => (n / (1024 * 1024)).toFixed(1);
         showAlert('Video is too large', `This video is ${mb(a.fileSize)} MB. The limit is ${mb(maxBytes)} MB. Please record a shorter video.`);
@@ -56,15 +65,15 @@ export default function IntroVideoScreen({ navigation }) {
   };
 
   const save = async () => {
-    const res = await staff.uploadIntroVideo(video.uri, { exists: status === 'in_review' || status === 'approved' });
-    patchLocal({ intro_video_status: res?.status || 'in_review' });
+    const res = await staff.uploadIntroVideo(video.uri, { exists: status !== 'none' && !!status });
+    patchLocal({ intro_video_status: res?.status || 'approved' });
   };
 
   const existing =
     status === 'in_review'
-      ? 'Your video was submitted and is being reviewed. You can record a new one.'
+      ? 'Your video was submitted. You can record a new one.'
       : status === 'approved'
-        ? 'Your video is live for hirers. You can record a new one.'
+        ? 'Your video is uploaded. You can record a new one.'
         : null;
 
   return (
