@@ -23,6 +23,8 @@ export const mockStaff = [
   { id: 9, name: 'Meera Joshi', role: 'Booth host/hostess', city: 'Mumbai', rate_per_day: 2400, events_done: 15, rating: 4.7, verified: true },
 ];
 
+const hoursFromNow = (h) => new Date(Date.now() + h * 3600 * 1000).toISOString();
+
 export const mockBookings = [
   {
     id: 101,
@@ -30,6 +32,8 @@ export const mockBookings = [
     venue: 'Hall 3, Pragati Maidan',
     city: 'Delhi NCR',
     date: day(3),
+    start_at: hoursFromNow(30), // inside the 48-hour window -> Fetch Contact Detail is active
+    end_at: hoursFromNow(42),
     status: 'confirmed',
     payment_status: 'paid',
     total_amount: 7200,
@@ -37,9 +41,9 @@ export const mockBookings = [
     entry_otp: '4827',
     exit_otp: '9153',
     staff: [
-      { id: 1, name: 'Ananya Sharma', role: 'Booth host/hostess', status: 'checked_in', checked_in_at: '9:24 AM' },
-      { id: 2, name: 'Rohit Kapoor', role: 'Booth host/hostess', status: 'confirmed' },
-      { id: 3, name: 'Priya Mehta', role: 'Registration desk', status: 'confirmed' },
+      { id: 1, name: 'Ananya Sharma', role: 'Booth host/hostess', status: 'checked_in', checked_in_at: '9:24 AM', booth: 'A12', contact: { name: 'Ananya Sharma', email: 'ananya.sharma@example.com', phone: '+91 98765 43210' } },
+      { id: 2, name: 'Rohit Kapoor', role: 'Booth host/hostess', status: 'confirmed', booth: '', contact: { name: 'Rohit Kapoor', email: 'rohit.kapoor@example.com', phone: '+91 98111 22233' } },
+      { id: 3, name: 'Priya Mehta', role: 'Registration desk', status: 'confirmed', booth: 'B-204', contact: { name: 'Priya Mehta', email: 'priya.mehta@example.com', phone: '+91 99000 11122' } },
     ],
   },
   {
@@ -48,6 +52,8 @@ export const mockBookings = [
     venue: 'Sector 62 Convention Centre',
     city: 'Delhi NCR',
     date: day(10),
+    start_at: hoursFromNow(240), // too early -> button disabled with the 48-hour message
+    end_at: hoursFromNow(252),
     status: 'pending',
     payment_status: 'unpaid',
     total_amount: 4000,
@@ -55,8 +61,8 @@ export const mockBookings = [
     entry_otp: null,
     exit_otp: null,
     staff: [
-      { id: 4, name: 'Karan Malhotra', role: 'Brand promoter', status: 'pending' },
-      { id: 3, name: 'Priya Mehta', role: 'Registration desk', status: 'pending' },
+      { id: 4, name: 'Karan Malhotra', role: 'Brand promoter', status: 'pending', booth: '', contact: null },
+      { id: 3, name: 'Priya Mehta', role: 'Registration desk', status: 'pending', booth: '', contact: null },
     ],
   },
   {
@@ -65,13 +71,15 @@ export const mockBookings = [
     venue: 'Cyber Hub',
     city: 'Delhi NCR',
     date: day(-12),
+    start_at: hoursFromNow(-300), // event over -> button disabled with the 'event is over' message
+    end_at: hoursFromNow(-288),
     status: 'completed',
     payment_status: 'paid',
     total_amount: 9000,
     invoice_url: 'https://zatrium.in',
     entry_otp: null,
     exit_otp: null,
-    staff: [{ id: 1, name: 'Ananya Sharma', role: 'Booth host/hostess', status: 'checked_out' }],
+    staff: [{ id: 1, name: 'Ananya Sharma', role: 'Booth host/hostess', status: 'checked_out', booth: 'ST102', contact: { name: 'Ananya Sharma', email: 'ananya.sharma@example.com', phone: '+91 98765 43210' } }],
   },
 ];
 

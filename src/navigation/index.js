@@ -24,10 +24,7 @@ import StaffPickScreen from '../screens/hirer/StaffPickScreen';
 import BookingDetailScreen from '../screens/hirer/BookingDetailScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 
-import JobsScreen from '../screens/staff/JobsScreen';
-import MyWorkScreen from '../screens/staff/MyWorkScreen';
-import AssignmentDetailScreen from '../screens/staff/AssignmentDetailScreen';
-import PayoutsScreen from '../screens/staff/PayoutsScreen';
+import DashboardScreen from '../screens/staff/DashboardScreen';
 import ProfileSetupScreen from '../screens/staff/ProfileSetupScreen';
 import IdentityScreen from '../screens/staff/profile/IdentityScreen';
 import PayoutScreen from '../screens/staff/profile/PayoutScreen';
@@ -41,8 +38,8 @@ import ProfilePhotoScreen from '../screens/staff/profile/ProfilePhotoScreen';
 import IntroVideoScreen from '../screens/staff/profile/IntroVideoScreen';
 import JobDiaryScreen from '../screens/staff/profile/JobDiaryScreen';
 import EditWorkModeScreen from '../screens/staff/profile/EditWorkModeScreen';
+import LinkAgencyScreen from '../screens/staff/profile/LinkAgencyScreen';
 import EditAvailabilityScreen from '../screens/staff/profile/EditAvailabilityScreen';
-import { completion } from '../utils/profile';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -82,22 +79,16 @@ function HirerTabs() {
 }
 
 function StaffTabs() {
-  const { user } = useAuth();
-  // If the profile is incomplete, open the profile-setup screen right after login
-  const initial = completion(user).score < 100 ? 'Profile' : 'Jobs';
+  // Same two areas as the website: Dashboard and Profile
   return (
     <Tab.Navigator
-      initialRouteName={initial}
+      initialRouteName="Dashboard"
       screenOptions={tabOptions({
-        Jobs: ['briefcase', 'briefcase-outline'],
-        MyWork: ['checkmark-done-circle', 'checkmark-done-circle-outline'],
-        Payouts: ['wallet', 'wallet-outline'],
+        Dashboard: ['grid', 'grid-outline'],
         Profile: ['person', 'person-outline'],
       })}
     >
-      <Tab.Screen name="Jobs" component={JobsScreen} options={{ title: 'Find work' }} />
-      <Tab.Screen name="MyWork" component={MyWorkScreen} options={{ title: 'My work' }} />
-      <Tab.Screen name="Payouts" component={PayoutsScreen} />
+      <Tab.Screen name="Dashboard" component={DashboardScreen} />
       <Tab.Screen name="Profile" component={ProfileSetupScreen} />
     </Tab.Navigator>
   );
@@ -132,7 +123,6 @@ export default function RootNavigator() {
         ) : user.role === 'staff' ? (
           <>
             <Stack.Screen name="StaffTabs" component={StaffTabs} />
-            <Stack.Screen name="AssignmentDetail" component={AssignmentDetailScreen} />
             <Stack.Screen name="Identity" component={IdentityScreen} />
             <Stack.Screen name="Payout" component={PayoutScreen} />
             <Stack.Screen name="EditAbout" component={EditAboutScreen} />
@@ -146,6 +136,7 @@ export default function RootNavigator() {
             <Stack.Screen name="JobDiary" component={JobDiaryScreen} />
             <Stack.Screen name="EditWorkMode" component={EditWorkModeScreen} />
             <Stack.Screen name="EditAvailability" component={EditAvailabilityScreen} />
+            <Stack.Screen name="LinkAgency" component={LinkAgencyScreen} />
           </>
         ) : (
           <>

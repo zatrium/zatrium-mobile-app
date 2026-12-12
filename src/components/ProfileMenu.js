@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +12,7 @@ import { showAlert } from './AppAlert';
 export default function ProfileMenu({ visible, onClose }) {
   const { user, logout } = useAuth();
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation();
   const [copied, setCopied] = useState(false);
   const timer = useRef(null);
   const zid = String(user.zatrium_id ?? user.id ?? '');
@@ -26,6 +28,11 @@ export default function ProfileMenu({ visible, onClose }) {
     } catch (e) {
       showAlert('Could not copy', 'Please try again.');
     }
+  };
+
+  const linkAgency = () => {
+    onClose();
+    navigation.navigate('LinkAgency');
   };
 
   const changePassword = () => {
@@ -46,6 +53,8 @@ export default function ProfileMenu({ visible, onClose }) {
           {user.name}
         </Text>
 
+        {user.aadhaar_name ? <Text style={styles.aadhaar}>Aadhaar name: {user.aadhaar_name}</Text> : null}
+
         <View style={styles.idRow}>
           <View>
             <Text style={font.small}>Zatrium ID</Text>
@@ -60,6 +69,11 @@ export default function ProfileMenu({ visible, onClose }) {
         <Pressable style={[styles.item, styles.itemOn]} onPress={onClose}>
           <Text style={styles.itemText}>Profile</Text>
         </Pressable>
+        {user.role === 'staff' ? (
+          <Pressable style={styles.item} onPress={linkAgency}>
+            <Text style={styles.itemText}>Link Agency Partner</Text>
+          </Pressable>
+        ) : null}
         <Pressable style={styles.item} onPress={changePassword}>
           <Text style={styles.itemText}>Change password</Text>
         </Pressable>
@@ -86,6 +100,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   name: { fontSize: 15, fontWeight: '700', color: colors.navy, paddingHorizontal: 8, paddingTop: 4 },
+  aadhaar: { fontSize: 12, color: colors.muted, paddingHorizontal: 8, marginTop: 2 },
   idRow: {
     flexDirection: 'row',
     alignItems: 'center',

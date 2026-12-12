@@ -1,9 +1,10 @@
 // All API calls go through here. Screens never touch axios directly.
 // USE_MOCK_ACCOUNT covers login / register / profile account fields, USE_MOCK covers the rest (see config.js).
 import api, { unwrap, saveTokens } from './client';
-import { API_BASE_URL, API_WEEK_STARTS_ON, ENDPOINTS, USE_MOCK, USE_MOCK_ACCOUNT } from '../config';
+import { API_BASE_URL, API_WEEK_STARTS_ON, ENDPOINTS, USE_MOCK, USE_MOCK_ACCOUNT, USE_MOCK_AGENCY } from '../config';
 import { KEYS, getItem, setItem } from './storage';
 import { slimUser } from '../utils/profile';
+import { BOOTH_ERROR, BOOTH_RE, contactState } from '../utils/contact';
 import {
   wait,
   nextId,
@@ -272,7 +273,8 @@ export const auth = {
 };
 
 // KYC status from the backend -> the status the screens use
-const kycStatus = (st) => (st === 'VERIFIED' ? 'verified' : st === 'INITIATED' || st === 'IN_PROGRESS' ? 'in_review' : 'none');
+const kycStatus = (st) =>
+  st === 'VERIFIED' ? 'verified' : st === 'INITIATED' || st === 'IN_PROGRESS' ? 'in_review' : st === 'EXPIRED' ? 'expired' : 'none';
 
 // Weekdays: the app uses JS numbers (0 = Sunday). The backend order is set in config (API_WEEK_STARTS_ON).
 const toApiDay = (d) => (API_WEEK_STARTS_ON === 'monday' ? (d + 6) % 7 : d);
@@ -482,6 +484,35 @@ export const hirer = {
     return data;
   },
 
+  // Stall/booth number for one accepted staff member of a booking (hirer can set and change it)
+  async saveBooth(bookingId, staffId, booth) {
+    const value = String(booth || '').trim();
+    if (!BOOTH_RE.test(value)) throw new Error(BOOTH_ERROR);
+    if (USE_MOCK) {
+      await wait(400);
+      const s = mockBookings.find((x) => x.id === bookingId)?.staff.find((x) => x.id === staffId);
+      if (s) s.booth = value;
+      return { booth: value };
+    }
+    const { data } = await api.put(ENDPOINTS.bookingStaffBooth(bookingId, staffId), { booth_number: value });
+    return { booth: data?.booth_number ?? value };
+  },
+
+  // "Fetch Contact Detail": only inside the 48-hour window, only for staff who accepted.
+  // The backend must check this too and log the access (repeated clicks must not create duplicates).
+  async fetchStaffContact(bookingId, staffId) {
+    if (USE_MOCK) {
+      await wait(500);
+      const b = mockBookings.find((x) => x.id === bookingId);
+      const s = b?.staff.find((x) => x.id === staffId);
+      const rule = contactState(s, b);
+      if (rule.state !== 'ok') throw new Error(rule.message);
+      return s.contact;
+    }
+    const { data } = await api.post(ENDPOINTS.bookingStaffContact(bookingId, staffId));
+    return { name: data.name, email: data.email, phone: data.phone };
+  },
+
   async getBookings() {
     if (USE_MOCK) {
       await wait();
@@ -498,6 +529,37 @@ export const hirer = {
     }
     const { data } = await api.get(ENDPOINTS.bookingDetail(id));
     return data;
+  },
+};
+
+// AGENCY PARTNER (staff links their profile to an agency, by agency name or referral code)
+const MOCK_AGENCIES = [
+  { id: 1, name: 'Stagecraft Events', code: 'STG1024', city: 'Delhi NCR' },
+  { id: 2, name: 'Eventify India', code: 'EVT2201', city: 'Mumbai' },
+  { id: 3, name: 'Brand Wave Agency', code: 'BWV3310', city: 'Delhi NCR' },
+  { id: 4, name: 'Spotlight Staffing', code: 'SPL4120', city: 'Mumbai' },
+];
+export const agency = {
+  async search(q) {
+    const term = String(q || '').trim().toLowerCase();
+    if (term.length < 2) return [];
+    if (USE_MOCK_AGENCY) {
+      await wait(300);
+      return MOCK_AGENCIES.filter((a) => a.name.toLowerCase().includes(term) || a.code.toLowerCase().includes(term));
+    }
+    const { data } = await api.get(ENDPOINTS.agencies, { params: { search: q } });
+    return unwrap(data);
+  },
+
+  // Saves the choice. The linked agency is kept on the phone until the backend has an endpoint.
+  async link(userId, a) {
+    if (USE_MOCK_AGENCY) {
+      await wait(400);
+      await localProfile.merge(userId, { agency: a });
+      return a;
+    }
+    const { data } = await api.put(ENDPOINTS.myAgency, { agency_id: a.id });
+    return { id: a.id, name: data?.name ?? a.name, code: data?.code ?? a.code };
   },
 };
 

@@ -17,7 +17,7 @@ export default function IdentityScreen({ navigation }) {
   const { user, patchLocal } = useAuth();
   const status = user.identity_status;
   const verified = status === 'verified';
-  const [name, setName] = useState(user.aadhaar_name || user.name || '');
+  const [name, setName] = useState(user.aadhaar_name || '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -78,7 +78,7 @@ export default function IdentityScreen({ navigation }) {
       subtitle="Verify your identity using DigiLocker and a live selfie."
       navigation={navigation}
       onSave={verified ? async () => {} : start}
-      saveLabel={verified ? 'Done' : 'Continue KYC'}
+      saveLabel={verified ? 'Done' : status === 'expired' ? 'Start again' : 'Continue KYC'}
       skipLabel="Skip for now"
       hideSkip={verified}
       errorTitle="Could not start verification"
@@ -107,6 +107,10 @@ export default function IdentityScreen({ navigation }) {
             style={{ marginBottom: 0 }}
           />
           <Text style={[font.small, { marginTop: spacing.sm }]}>Enter it exactly as on your Aadhaar card.</Text>
+
+          {status === 'expired' ? (
+            <Text style={[font.body, { color: colors.muted, marginTop: spacing.lg, lineHeight: 20 }]}>This check expired. Start again.</Text>
+          ) : null}
 
           {status === 'in_review' ? (
             <Text style={[font.body, { color: colors.muted, marginTop: spacing.lg, lineHeight: 20 }]}>

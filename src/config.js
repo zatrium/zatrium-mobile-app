@@ -5,6 +5,8 @@
 export const USE_MOCK_ACCOUNT = false;
 // USE_MOCK: everything else (jobs, bookings, payouts, staff profile saves). true = mock data
 export const USE_MOCK = true;
+// USE_MOCK_AGENCY: "Link Agency Partner". true = demo agencies on the phone, until the backend publishes the agency API.
+export const USE_MOCK_AGENCY = true;
 
 // Test / dev server (no trailing slash). Paths below already include /api/v1.
 export const API_BASE_URL = 'https://app-zatrium.fullstackconsultants.in';
@@ -35,12 +37,18 @@ export const ENDPOINTS = {
   bookings: '/bookings/', // GET list, POST create
   bookingDetail: (id) => `/bookings/${id}/`,
   bookingPay: (id) => `/bookings/${id}/pay/`, // POST -> payment order (Razorpay etc.)
+  // Contact sharing + booth number (FRD). Paths are a guess until the backend publishes them.
+  bookingStaffBooth: (id, staffId) => `/bookings/${id}/staff/${staffId}/booth/`, // PUT {booth_number}
+  bookingStaffContact: (id, staffId) => `/bookings/${id}/staff/${staffId}/contact/`, // POST -> {name, email, phone}
 
   jobs: '/jobs/', // GET (staff) available assignments
   jobApply: (id) => `/jobs/${id}/confirm/`, // POST
   myAssignments: '/assignments/', // GET (staff)
   assignmentDetail: (id) => `/assignments/${id}/`,
   payouts: '/payouts/', // GET (staff)
+
+  agencies: '/api/v1/agencies/', // GET ?search= (guess, to be confirmed)
+  myAgency: '/api/v1/me/agency/', // GET, PUT {agency_id} (guess, to be confirmed)
 
   profilePhoto: '/api/v1/me/profile-picture/', // GET, POST/PUT multipart {profile_picture}, DELETE
   payoutMethod: '/api/v1/me/payout/', // GET, PUT {account_holder_name, bank_name?, account_number, ifsc}

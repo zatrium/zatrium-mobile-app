@@ -46,17 +46,8 @@ export default function ProfileSetupScreen({ navigation }) {
     }, [refreshProfile])
   );
 
-  // Payout details need a verified identity: if KYC is pending, say so and open the KYC screen
-  const openPayout = () => {
-    if (identityVerified) {
-      navigation.navigate('Payout');
-      return;
-    }
-    showAlert('Complete KYC first', 'Your KYC is pending. Please complete identity verification before adding payout details.', [
-      { text: 'Not now', style: 'cancel' },
-      { text: 'Go to KYC', onPress: () => navigation.navigate('Identity') },
-    ]);
-  };
+  // The payout page itself explains the KYC rule (same as the website)
+  const openPayout = () => navigation.navigate('Payout');
 
   const onRefresh = async () => {
     setRefreshing(true);
