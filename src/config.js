@@ -47,8 +47,8 @@ export const ENDPOINTS = {
   assignmentDetail: (id) => `/assignments/${id}/`,
   payouts: '/payouts/', // GET (staff)
 
-  agencies: '/api/v1/agencies/', // GET ?search= (guess, to be confirmed)
-  myAgency: '/api/v1/me/agency/', // GET, PUT {agency_id} (guess, to be confirmed)
+  agencies: '/api/v1/agencies/', // GET ?code= (guess, to be confirmed)
+  myAgency: '/api/v1/me/agency/', // POST {agency_code} (guess, to be confirmed)
 
   profilePhoto: '/api/v1/me/profile-picture/', // GET, POST/PUT multipart {profile_picture}, DELETE
   payoutMethod: '/api/v1/me/payout/', // GET, PUT {account_holder_name, bank_name?, account_number, ifsc}

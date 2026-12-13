@@ -532,34 +532,39 @@ export const hirer = {
   },
 };
 
-// AGENCY PARTNER (staff links their profile to an agency, by agency name or referral code)
+// AGENCY PARTNER (FRD v1.2, section 4): staff enter the agency code, check the agency name, confirm once.
+// The link is permanent for the staff member; only an admin can correct it.
 const MOCK_AGENCIES = [
-  { id: 1, name: 'Stagecraft Events', code: 'STG1024', city: 'Delhi NCR' },
-  { id: 2, name: 'Eventify India', code: 'EVT2201', city: 'Mumbai' },
-  { id: 3, name: 'Brand Wave Agency', code: 'BWV3310', city: 'Delhi NCR' },
-  { id: 4, name: 'Spotlight Staffing', code: 'SPL4120', city: 'Mumbai' },
+  { id: 1, name: 'ABC Manpower Services', code: 'AGT2026X01', active: true },
+  { id: 2, name: 'Eventify India', code: 'EVT2201', active: true },
+  { id: 3, name: 'Brand Wave Agency', code: 'BWV3310', active: true },
+  { id: 4, name: 'Old Stage Agency', code: 'OLD0001', active: false },
 ];
 export const agency = {
-  async search(q) {
-    const term = String(q || '').trim().toLowerCase();
-    if (term.length < 2) return [];
-    if (USE_MOCK_AGENCY) {
-      await wait(300);
-      return MOCK_AGENCIES.filter((a) => a.name.toLowerCase().includes(term) || a.code.toLowerCase().includes(term));
-    }
-    const { data } = await api.get(ENDPOINTS.agencies, { params: { search: q } });
-    return unwrap(data);
-  },
-
-  // Saves the choice. The linked agency is kept on the phone until the backend has an endpoint.
-  async link(userId, a) {
+  // Checks a code. Returns {id, name, code}. Wrong codes and inactive agencies do NOT use up the one-time link.
+  async validate(code) {
+    const c = String(code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,20}$/.test(c)) throw new Error('Enter a valid agency code.');
     if (USE_MOCK_AGENCY) {
       await wait(400);
-      await localProfile.merge(userId, { agency: a });
-      return a;
+      const a = MOCK_AGENCIES.find((x) => x.code === c);
+      if (!a || !a.active) throw new Error('This agency code is not valid or not active.');
+      return { id: a.id, name: a.name, code: a.code };
     }
-    const { data } = await api.put(ENDPOINTS.myAgency, { agency_id: a.id });
-    return { id: a.id, name: data?.name ?? a.name, code: data?.code ?? a.code };
+    const { data } = await api.get(ENDPOINTS.agencies, { params: { code: c } });
+    return { id: data.id ?? data.agency_id, name: data.name ?? data.agency_name, code: c };
+  },
+
+  // Confirms the link (permanent). In demo mode it is kept on the phone.
+  async link(userId, a) {
+    if (USE_MOCK_AGENCY) {
+      await wait(500);
+      const linked = { ...a, confirmed_at: new Date().toISOString() };
+      await localProfile.merge(userId, { agency: linked });
+      return linked;
+    }
+    const { data } = await api.post(ENDPOINTS.myAgency, { agency_code: a.code });
+    return { id: a.id, name: data?.agency_name ?? a.name, code: a.code, confirmed_at: data?.mapping_confirmed_at };
   },
 };
 

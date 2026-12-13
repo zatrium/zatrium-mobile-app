@@ -1,58 +1,54 @@
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Input } from '../../../components';
-import { FieldLabel, FormCard } from '../../../components/ProfileBits';
+import { FieldLabel, FormCard, Notice } from '../../../components/ProfileBits';
 import FormScreen from '../../../components/FormScreen';
 import { useAuth } from '../../../context/AuthContext';
 import { agency } from '../../../api/services';
 import { errorMessage } from '../../../api/client';
-import { colors, font, radius, spacing } from '../../../theme';
+import { colors, font, spacing } from '../../../theme';
 import { showAlert } from '../../../components/AppAlert';
 
-// Link Agency Partner: search by agency name or referral code, select the agency, link it.
+const WINDOW_DAYS = 30;
+
+// Link Agency Partner (FRD 4.2 - 4.4):
+// only after KYC, within 30 days of KYC completion; enter code -> check agency name -> confirm (permanent).
 export default function LinkAgencyScreen({ navigation }) {
   const { user, patchLocal } = useAuth();
-  const [q, setQ] = useState('');
-  const [results, setResults] = useState([]);
-  const [searching, setSearching] = useState(false);
-  const [selected, setSelected] = useState(null);
+  const [code, setCode] = useState('');
+  const [found, setFound] = useState(null); // valid agency waiting for confirmation
+  const [error, setError] = useState('');
+  const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  const verified = user.identity_status === 'verified';
+  const doneAt = user.kyc_completed_at ? new Date(user.kyc_completed_at) : null;
+  const daysLeft = doneAt ? Math.ceil(WINDOW_DAYS - (Date.now() - doneAt.getTime()) / 86400000) : null;
+  const expired = verified && daysLeft !== null && daysLeft <= 0;
   const linked = user.agency;
 
-  // search while typing (waits a moment after the last key)
-  useEffect(() => {
-    if (q.trim().length < 2) {
-      setResults([]);
-      return undefined;
+  const check = async () => {
+    setChecking(true);
+    setError('');
+    setFound(null);
+    try {
+      setFound(await agency.validate(code));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setChecking(false);
     }
-    let alive = true;
-    setSearching(true);
-    const t = setTimeout(async () => {
-      try {
-        const r = await agency.search(q);
-        if (alive) setResults(r);
-      } catch (err) {
-        if (alive) showAlert('Could not search agencies', errorMessage(err));
-      } finally {
-        if (alive) setSearching(false);
-      }
-    }, 350);
-    return () => {
-      alive = false;
-      clearTimeout(t);
-    };
-  }, [q]);
+  };
 
-  const link = async () => {
+  const confirm = async () => {
     setSaving(true);
     try {
-      const a = await agency.link(user.id, selected);
+      const a = await agency.link(user.id, found);
       patchLocal({ agency: a });
-      setSelected(null);
-      setQ('');
-      setResults([]);
-      showAlert('Agency linked', `${a.name} is now your agency partner.`, undefined, { tone: 'success' });
+      setFound(null);
+      setCode('');
+      showAlert('Agency linked', `Your profile is now linked to ${a.name}.`, undefined, { tone: 'success' });
     } catch (err) {
       showAlert('Could not link the agency', errorMessage(err));
     } finally {
@@ -60,87 +56,90 @@ export default function LinkAgencyScreen({ navigation }) {
     }
   };
 
+  let body;
+  if (linked) {
+    body = (
+      <FormCard>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Ionicons name="business" size={26} color={colors.navy} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.label}>LINKED AGENCY</Text>
+            <Text style={styles.name}>{linked.name}</Text>
+            <Text style={font.small}>Code {linked.code}</Text>
+          </View>
+        </View>
+        <Text style={[font.small, { marginTop: spacing.md }]}>
+          Your profile is permanently linked to this agency. To correct it, please contact Zatrium support.
+        </Text>
+      </FormCard>
+    );
+  } else if (!verified) {
+    body = <Notice>Complete your KYC first. You can link an agency partner after your identity is verified.</Notice>;
+  } else if (expired) {
+    body = <Notice>The {WINDOW_DAYS}-day period to link an agency after KYC has ended, so this option is no longer available.</Notice>;
+  } else {
+    body = (
+      <>
+        {daysLeft !== null ? (
+          <Text style={[font.small, { marginBottom: spacing.md }]}>
+            You can link an agency for {daysLeft} more {daysLeft === 1 ? 'day' : 'days'}.
+          </Text>
+        ) : null}
+        <FieldLabel>AGENCY CODE</FieldLabel>
+        <Input
+          value={code}
+          onChangeText={(v) => {
+            setCode(v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20));
+            setFound(null);
+            setError('');
+          }}
+          placeholder="e.g. AGT2026X01"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          error={error}
+        />
+
+        {!found ? (
+          <Button title="Check code" onPress={check} loading={checking} disabled={code.length < 4} style={{ backgroundColor: colors.navy }} />
+        ) : (
+          <>
+            <View style={styles.valid}>
+              <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+              <Text style={styles.validText}>Valid agency code</Text>
+            </View>
+            <FormCard>
+              <Text style={styles.label}>AGENCY NAME</Text>
+              <Text style={styles.name}>{found.name}</Text>
+              <Text style={[font.small, { marginTop: 4 }]}>Please verify the agency name before confirming.</Text>
+            </FormCard>
+            <Text style={styles.confirmTitle}>Confirm agency association?</Text>
+            <Text style={[font.small, { lineHeight: 19 }]}>
+              Once confirmed, your profile will be permanently linked to this agency. You cannot change the association yourself.
+            </Text>
+            <Button title="Confirm & Link Agency" onPress={confirm} loading={saving} style={{ marginTop: spacing.lg, backgroundColor: colors.navy }} />
+          </>
+        )}
+      </>
+    );
+  }
+
   return (
     <FormScreen
       section="Other settings"
       title="Link Agency Partner"
-      subtitle="Search by agency name or referral code, then select your agency."
+      subtitle="Enter the referral code provided by your agency partner."
       navigation={navigation}
       hideFooter
     >
-      {linked ? (
-        <FormCard>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Ionicons name="business" size={24} color={colors.navy} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.linkedLabel}>Linked agency</Text>
-              <Text style={styles.name}>{linked.name}</Text>
-              <Text style={font.small}>Code {linked.code}</Text>
-            </View>
-          </View>
-        </FormCard>
-      ) : null}
-
-      <FieldLabel>Agency name or code</FieldLabel>
-      <Input
-        value={q}
-        onChangeText={(v) => {
-          setQ(v);
-          setSelected(null);
-        }}
-        placeholder="Search agency name or code"
-        autoCapitalize="none"
-        style={{ borderRadius: 999 }}
-      />
-
-      {searching ? <ActivityIndicator color={colors.navy} style={{ marginVertical: spacing.md }} /> : null}
-
-      {!searching && q.trim().length >= 2 && results.length === 0 ? (
-        <Text style={[font.small, { marginTop: spacing.sm }]}>No agency found. Check the name or referral code.</Text>
-      ) : null}
-
-      {results.map((a) => {
-        const on = selected?.id === a.id;
-        return (
-          <Pressable key={a.id} onPress={() => setSelected(a)} style={[styles.row, on && styles.rowOn]}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.name}>{a.name}</Text>
-              <Text style={font.small}>
-                Code {a.code}
-                {a.city ? ` · ${a.city}` : ''}
-              </Text>
-            </View>
-            <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={colors.navy} />
-          </Pressable>
-        );
-      })}
-
-      {selected ? (
-        <Button
-          title={linked && linked.id === selected.id ? 'Already linked' : 'Link this agency'}
-          onPress={link}
-          loading={saving}
-          disabled={linked && linked.id === selected.id}
-          style={{ marginTop: spacing.lg, backgroundColor: colors.navy }}
-        />
-      ) : null}
+      {body}
     </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  linkedLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.6, color: colors.muted },
-  name: { fontSize: 15, fontWeight: '800', color: colors.navy },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.md,
-    marginTop: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: '#D5E0EE',
-    backgroundColor: '#fff',
-  },
-  rowOn: { borderColor: colors.navy, backgroundColor: '#F4F9FF' },
+  label: { fontSize: 11, fontWeight: '800', letterSpacing: 0.6, color: colors.muted },
+  name: { fontSize: 16, fontWeight: '800', color: colors.navy, marginTop: 2 },
+  valid: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: spacing.md },
+  validText: { fontSize: 14, fontWeight: '700', color: colors.success },
+  confirmTitle: { fontSize: 15, fontWeight: '800', color: colors.navy, marginTop: spacing.lg, marginBottom: 4 },
 });
