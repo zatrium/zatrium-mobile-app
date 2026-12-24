@@ -62,7 +62,18 @@ export function AuthProvider({ children }) {
   }, [mergeUser, loadRemote]);
 
   // Step 1 of sign in: password. The OTP step finishes it (verifyLogin).
-  const login = useCallback((params) => auth.login(params), []);
+  const login = useCallback(
+    async (params) => {
+      const res = await auth.login(params);
+      if (res.user) {
+        // no OTP step (2FA off on the server): signed in already
+        setUser(res.user);
+        if (!USE_MOCK_ACCOUNT && res.user.role === 'staff') profile.load().then(mergeUser).catch(() => {});
+      }
+      return res;
+    },
+    [mergeUser]
+  );
 
   const verifyLogin = useCallback(async (params) => {
     const u = await auth.verifyLoginOtp(params);

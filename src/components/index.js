@@ -161,6 +161,16 @@ export function Chip({ label, selected, onPress, icon, navy }) {
 
 // Status badge
 const STATUS = {
+  waiting: { label: 'Waiting for staff', bg: colors.warnBg, fg: colors.warn },
+  payment_due: { label: 'Payment due', bg: colors.primaryLight, fg: colors.primary },
+  held: { label: 'Payment due', bg: colors.primaryLight, fg: colors.primary },
+  awaiting_talent_confirmation: { label: 'Waiting for staff', bg: colors.warnBg, fg: colors.warn },
+  action_required: { label: 'Action needed', bg: colors.dangerBg, fg: colors.danger },
+  expired: { label: 'Expired', bg: colors.border, fg: colors.muted },
+  offered: { label: 'Waiting for staff', bg: colors.warnBg, fg: colors.warn },
+  accepted: { label: 'Accepted', bg: colors.successBg, fg: colors.success },
+  rejected: { label: 'Declined', bg: colors.dangerBg, fg: colors.danger },
+  withdrawn: { label: 'Withdrawn', bg: colors.border, fg: colors.muted },
   confirmed: { label: 'Confirmed', bg: colors.successBg, fg: colors.success },
   paid: { label: 'Paid', bg: colors.successBg, fg: colors.success },
   completed: { label: 'Completed', bg: colors.primaryLight, fg: colors.primary },
@@ -173,7 +183,8 @@ const STATUS = {
   cancelled: { label: 'Cancelled', bg: colors.dangerBg, fg: colors.danger },
 };
 export function StatusBadge({ status }) {
-  const s = STATUS[status] || { label: status, bg: colors.border, fg: colors.muted };
+  const pretty = String(status || '').replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+  const s = STATUS[status] || { label: pretty, bg: colors.border, fg: colors.muted };
   return (
     <View style={[styles.badge, { backgroundColor: s.bg }]}>
       <Text style={[styles.badgeText, { color: s.fg }]}>{s.label}</Text>

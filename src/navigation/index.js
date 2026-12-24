@@ -19,10 +19,19 @@ import VerifyEmailScreen from '../screens/auth/VerifyEmailScreen';
 
 import HirerHomeScreen from '../screens/hirer/HirerHomeScreen';
 import BookingsScreen from '../screens/hirer/BookingsScreen';
-import NewRequirementScreen from '../screens/hirer/NewRequirementScreen';
-import StaffPickScreen from '../screens/hirer/StaffPickScreen';
+import SearchStaffScreen from '../screens/hirer/SearchStaffScreen';
+import StaffProfileScreen from '../screens/hirer/StaffProfileScreen';
+import AddEventScreen from '../screens/hirer/AddEventScreen';
+import MyEventsScreen from '../screens/hirer/MyEventsScreen';
+import TeamScreen from '../screens/hirer/TeamScreen';
+import CheckoutScreen from '../screens/hirer/CheckoutScreen';
+import PaymentsScreen from '../screens/hirer/PaymentsScreen';
+import PaymentDetailScreen from '../screens/hirer/PaymentDetailScreen';
+import NotificationsScreen from '../screens/hirer/NotificationsScreen';
+import SupportScreen from '../screens/hirer/SupportScreen';
+import MoreScreen from '../screens/hirer/MoreScreen';
+import HirerProfileScreen from '../screens/hirer/HirerProfileScreen';
 import BookingDetailScreen from '../screens/hirer/BookingDetailScreen';
-import ProfileScreen from '../screens/ProfileScreen';
 
 import DashboardScreen from '../screens/staff/DashboardScreen';
 import ProfileSetupScreen from '../screens/staff/ProfileSetupScreen';
@@ -67,13 +76,15 @@ function HirerTabs() {
     <Tab.Navigator
       screenOptions={tabOptions({
         Home: ['home', 'home-outline'],
+        Search: ['search', 'search-outline'],
         Bookings: ['calendar', 'calendar-outline'],
-        Profile: ['person', 'person-outline'],
+        More: ['menu', 'menu-outline'],
       })}
     >
       <Tab.Screen name="Home" component={HirerHomeScreen} />
+      <Tab.Screen name="Search" component={SearchStaffScreen} options={{ tabBarLabel: 'Find staff' }} />
       <Tab.Screen name="Bookings" component={BookingsScreen} />
-      <Tab.Screen name="Profile" component={ProfileScreen} />
+      <Tab.Screen name="More" component={MoreScreen} />
     </Tab.Navigator>
   );
 }
@@ -82,7 +93,7 @@ function StaffTabs() {
   // Same two areas as the website: Dashboard and Profile
   return (
     <Tab.Navigator
-      initialRouteName="Dashboard"
+      initialRouteName="Profile" // after login staff land on Profile, same as the website
       screenOptions={tabOptions({
         Dashboard: ['grid', 'grid-outline'],
         Profile: ['person', 'person-outline'],
@@ -141,9 +152,18 @@ export default function RootNavigator() {
         ) : (
           <>
             <Stack.Screen name="HirerTabs" component={HirerTabs} />
-            <Stack.Screen name="NewRequirement" component={NewRequirementScreen} />
-            <Stack.Screen name="StaffPick" component={StaffPickScreen} />
+            <Stack.Screen name="AddEvent" component={AddEventScreen} />
+            <Stack.Screen name="StaffProfile" component={StaffProfileScreen} />
             <Stack.Screen name="BookingDetail" component={BookingDetailScreen} />
+            <Stack.Screen name="MyEvents" component={MyEventsScreen} />
+            <Stack.Screen name="Team" component={TeamScreen} />
+            <Stack.Screen name="Checkout" component={CheckoutScreen} />
+            <Stack.Screen name="Replace" component={SearchStaffScreen} />
+            <Stack.Screen name="Payments" component={PaymentsScreen} />
+            <Stack.Screen name="PaymentDetail" component={PaymentDetailScreen} />
+            <Stack.Screen name="Notifications" component={NotificationsScreen} />
+            <Stack.Screen name="Support" component={SupportScreen} />
+            <Stack.Screen name="HirerProfile" component={HirerProfileScreen} />
           </>
         )}
       </Stack.Navigator>

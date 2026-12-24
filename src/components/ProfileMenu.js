@@ -69,7 +69,7 @@ export default function ProfileMenu({ visible, onClose }) {
         <Pressable style={[styles.item, styles.itemOn]} onPress={onClose}>
           <Text style={styles.itemText}>Profile</Text>
         </Pressable>
-        {user.role === 'staff' ? (
+        {user.role === 'staff' && user.identity_status === 'verified' ? ( // shown only after KYC is complete
           <Pressable style={styles.item} onPress={linkAgency}>
             <Text style={styles.itemText}>Link Agency Partner</Text>
           </Pressable>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Input } from '../../../components';
@@ -21,6 +21,13 @@ export default function LinkAgencyScreen({ navigation }) {
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Ask the server whether this staff member is already linked (works after reinstall / on another phone)
+  useEffect(() => {
+    let alive = true;
+    agency.current(user.id).then((a) => { if (alive && a) patchLocal({ agency: a }); }).catch(() => {});
+    return () => { alive = false; };
+  }, [user.id]);
 
   const verified = user.identity_status === 'verified';
   const doneAt = user.kyc_completed_at ? new Date(user.kyc_completed_at) : null;

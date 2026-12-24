@@ -1,11 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Input } from '../../../components';
 import { FieldLabel } from '../../../components/ProfileBits';
 import FormScreen from '../../../components/FormScreen';
 import { useAuth } from '../../../context/AuthContext';
-import { LANGUAGES, LANGUAGE_LEVELS } from '../../../config';
+import { LANGUAGES, LANGUAGE_LEVELS, LANGUAGE_USE_CASES } from '../../../config';
+import { catalog } from '../../../api/services';
 import { colors, font, radius, spacing } from '../../../theme';
 import { showAlert } from '../../../components/AppAlert';
 
@@ -20,13 +21,20 @@ export default function AddLanguageScreen({ navigation, route }) {
   const [query, setQuery] = useState('');
   const [language, setLanguage] = useState(editing || null);
   const [level, setLevel] = useState(current?.level || null);
+  const [useCases, setUseCases] = useState(current?.use_cases || []);
+  const [list, setList] = useState(LANGUAGES.map((n) => ({ name: n })));
+
+  // Language list from the backend (falls back to the built-in list if it cannot be loaded)
+  useEffect(() => {
+    catalog.load().then((c) => { if (c.languages?.length) setList(c.languages); }).catch(() => {});
+  }, []);
 
   // Hide languages already added (except the one being edited)
   const options = useMemo(() => {
     const taken = existing.map((l) => l.name).filter((n) => n !== editing);
     const q = query.trim().toLowerCase();
-    return LANGUAGES.filter((n) => !taken.includes(n) && (!q || n.toLowerCase().includes(q)));
-  }, [query]);
+    return list.map((x) => x.name).filter((n) => !taken.includes(n) && (!q || n.toLowerCase().includes(q)));
+  }, [query, list]);
 
   const save = async () => {
     if (!language) {
@@ -38,7 +46,10 @@ export default function AddLanguageScreen({ navigation, route }) {
       return false;
     }
     const others = existing.filter((l) => l.name !== editing && l.name !== language);
-    await updateProfile({ languages: [...others, { name: language, level }] });
+    const code = list.find((x) => x.name === language)?.code || current?.code;
+    await updateProfile({
+      languages: [...others, { ...(current || {}), name: language, code, level, use_cases: useCases }],
+    });
   };
 
   return (
@@ -84,11 +95,32 @@ export default function AddLanguageScreen({ navigation, route }) {
           </Pressable>
         );
       })}
+
+      <View style={{ height: spacing.lg }} />
+      <FieldLabel>What can you do in this language? (optional)</FieldLabel>
+      <View style={styles.chips}>
+        {LANGUAGE_USE_CASES.map((u) => {
+          const on = useCases.includes(u.key);
+          return (
+            <Pressable
+              key={u.key}
+              onPress={() => setUseCases(on ? useCases.filter((k) => k !== u.key) : [...useCases, u.key])}
+              style={[styles.chip, on && styles.chipOn]}
+            >
+              <Text style={[styles.chipText, on && { color: '#fff' }]}>{u.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: spacing.sm },
+  chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 20, borderWidth: 1, borderColor: '#D5E0EE', backgroundColor: colors.card },
+  chipOn: { backgroundColor: colors.navy, borderColor: colors.navy },
+  chipText: { fontSize: 13, fontWeight: '700', color: colors.navy },
   listBox: {
     height: 200,
     marginTop: spacing.md,

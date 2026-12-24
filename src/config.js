@@ -1,12 +1,16 @@
 //  Zatrium app config, edit this file before connecting the API
 
 // The backend API is being built in parts, so there are two switches:
+// TEST_MODE: true = no server and no SMS. Login accepts any phone and any OTP and all data stays on the phone.
+// Use it only for your own testing. Keep it false for every build that goes to the client.
+export const TEST_MODE = false;
+
 // USE_MOCK_ACCOUNT: login, register, tokens and /auth/me. false = real API (dev server below)
-export const USE_MOCK_ACCOUNT = false;
+export const USE_MOCK_ACCOUNT = TEST_MODE || false;
 // USE_MOCK: everything else (jobs, bookings, payouts, staff profile saves). true = mock data
 export const USE_MOCK = true;
 // USE_MOCK_AGENCY: "Link Agency Partner". true = demo agencies on the phone, until the backend publishes the agency API.
-export const USE_MOCK_AGENCY = true;
+export const USE_MOCK_AGENCY = TEST_MODE || false; // agency link API is published (/api/v1/me/agency-partner/)
 
 // Test / dev server (no trailing slash). Paths below already include /api/v1.
 export const API_BASE_URL = 'https://app-zatrium.fullstackconsultants.in';
@@ -47,8 +51,9 @@ export const ENDPOINTS = {
   assignmentDetail: (id) => `/assignments/${id}/`,
   payouts: '/payouts/', // GET (staff)
 
-  agencies: '/api/v1/agencies/', // GET ?code= (guess, to be confirmed)
-  myAgency: '/api/v1/me/agency/', // POST {agency_code} (guess, to be confirmed)
+  agencyValidate: '/api/v1/me/agency-partner/validate/', // GET ?agency_code=  -> {agency_id, agency_code, agency_name, agency_status}
+  agencySearch: '/api/v1/me/agency-partner/search/', // GET ?q= (2-100 chars) -> list
+  myAgency: '/api/v1/me/agency-partner/', // GET current link (data null if none), POST {agency_code} (201 new, 200 same, 409 other agency)
 
   profilePhoto: '/api/v1/me/profile-picture/', // GET, POST/PUT multipart {profile_picture}, DELETE
   payoutMethod: '/api/v1/me/payout/', // GET, PUT {account_holder_name, bank_name?, account_number, ifsc}
@@ -60,6 +65,8 @@ export const ENDPOINTS = {
   availability: '/api/v1/me/availability/', // GET, PATCH {accepting_new_orders, excluded_dates, weekly_exclusions, ranges}
   myRoles: '/api/v1/me/service-roles/', // GET, PUT {service_roles: [codes]}
   myLocations: '/api/v1/me/work-locations/', // GET, PUT {work_locations: [codes]}
+  languagesCatalog: '/api/v1/languages/', // public: GET ?q= -> [{code, name}]
+  myLanguages: '/api/v1/me/languages/', // GET {languages:[{code,name,level,use_cases,pair_with_codes}]}, PUT {languages:[{code,level,use_cases?,pair_with_codes?}]} replaces the whole list (needs verified email)
   rolesCatalog: '/api/v1/service-roles/', // public: categories with roles
   locationsCatalog: '/api/v1/work-locations/', // public: [{code, name}]
 };
@@ -153,10 +160,34 @@ export const LANGUAGES = [
   'Arabic', 'Chinese', 'French', 'German', 'Italian', 'Japanese', 'Korean', 'Portuguese', 'Russian', 'Spanish', 'Thai',
 ];
 
+// Allowed use cases for a language (backend values)
+export const LANGUAGE_USE_CASES = [
+  { key: 'hosting_visitors', label: 'Hosting visitors' },
+  { key: 'consecutive_interpreting', label: 'Consecutive interpreting' },
+  { key: 'written', label: 'Written' },
+];
+
 // Levels with the one-line explanation shown on the "Add a language" screen.
 export const LANGUAGE_LEVELS = [
   { key: 'Native', text: 'I can host the whole stall in this language' },
   { key: 'Fluent', text: 'I can handle sales talk and complaints' },
   { key: 'Conversational', text: 'I can greet, explain the product, and call a colleague if it gets technical' },
   { key: 'Basic', text: 'Greetings and simple directions only' },
+];
+
+// Support details shown on the hirer Support screen.
+// TODO: confirm the real number, email and hours with Zatrium before release.
+export const SUPPORT = {
+  phone: '+91 00000 00000',
+  email: 'support@zatrium.in',
+  hours: 'Mon–Sat, 10 AM – 7 PM IST',
+};
+
+export const FAQS = [
+  { q: 'How do I hire staff?', a: 'Open Find staff, pick the event and the role, then open a profile. Choose the days and add the person to your team. When your team is ready, review the price and pay.' },
+  { q: 'When is a booking confirmed?', a: 'After you pay, each staff member is asked to confirm. The booking is confirmed once they accept. You will get a notification at each step.' },
+  { q: 'How do I pay?', a: 'Review the price on the checkout screen and tap Pay now. If you leave without paying, your booking is held for a short time and you can pay from the booking screen.' },
+  { q: 'What if a staff member cannot come?', a: 'The booking shows "Action required". Open it and choose a replacement for that staff member.' },
+  { q: 'Can I cancel a booking?', a: 'You can cancel a booking while it is on hold and not yet paid. Cancelled bookings are listed under Cancelled in Bookings.' },
+  { q: 'I cannot find my event', a: 'Open More, then Events, and tap Request a new event. We will check it and add it to the list.' },
 ];

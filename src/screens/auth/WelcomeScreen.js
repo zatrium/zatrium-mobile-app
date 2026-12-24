@@ -1,42 +1,48 @@
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../../components';
 import { colors, spacing } from '../../theme';
 
-const POINTS = [
-  { icon: 'shield-checkmark', text: 'Aadhaar-verified event staff' },
-  { icon: 'flash', text: 'Book in minutes, pay upfront' },
-  { icon: 'keypad', text: 'On-site tracking with entry/exit OTP' },
+// Same wording as the website's first page (shorter where mobile space is tight)
+const STEPS = [
+  { title: 'Easy to Join', text: 'Create your profile and get started with a simple sign-up process.' },
+  { title: 'Build your profile', text: 'Every event you complete adds to your profile and helps you get picked next time.' },
+  { title: 'Check-in with Confidence', text: 'Simple OTP check-in and check-out keep your assignment records clear and transparent.' },
+  { title: 'Get paid on time, every time', text: 'Complete your assignment, check out and receive your payout promptly.' },
 ];
 
-// First screen: website wordmark, same blue as the rest of the app, same button text as the website
 export default function WelcomeScreen({ navigation }) {
   return (
     <SafeAreaView style={styles.root}>
-      <View style={styles.top}>
-        <Image source={require('../../../assets/wordmark.png')} style={styles.wordmark} resizeMode="contain" />
-        <Text style={styles.h1}>Event staff,{'\n'}booked in minutes.</Text>
-        <Text style={styles.sub}>For exhibitions, trade shows, conferences and brand activations in Delhi NCR and Mumbai.</Text>
+      <ScrollView contentContainerStyle={styles.top} showsVerticalScrollIndicator={false}>
+        <Image source={require('../../../assets/logo-full.png')} style={styles.logo} resizeMode="contain" />
+        <Text style={styles.h1}>Turn every event into your next opportunity.</Text>
+        <Text style={styles.sub}>
+          Discover flexible work near you that matches your skills, availability and interests, and build your experience along the way.
+        </Text>
 
-        <View style={{ marginTop: spacing.xl, gap: spacing.md }}>
-          {POINTS.map((p) => (
-            <View key={p.text} style={styles.point}>
-              <View style={styles.pointIcon}>
-                <Ionicons name={p.icon} size={16} color={colors.primary} />
+        <View style={{ marginTop: spacing.xl, gap: spacing.lg }}>
+          {STEPS.map((s, i) => (
+            <View key={s.title} style={styles.step}>
+              <View style={styles.num}>
+                <Text style={styles.numText}>{i + 1}</Text>
               </View>
-              <Text style={styles.pointText}>{p.text}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.stepTitle}>{s.title}</Text>
+                <Text style={styles.stepText}>{s.text}</Text>
+              </View>
             </View>
           ))}
         </View>
-      </View>
+      </ScrollView>
 
       <View style={styles.bottom}>
-        <Button title="Register as Hirer" icon="people" onPress={() => navigation.navigate('Signup', { role: 'hirer' })} />
-        <Button title="Register as Staff" icon="sparkles" variant="outline" onPress={() => navigation.navigate('Signup', { role: 'staff' })} />
-        <Text style={styles.login} onPress={() => navigation.navigate('Login', { role: 'hirer' })}>
-          Already have an account? <Text style={{ fontWeight: '800', color: colors.primary }}>Sign in</Text>
+        <Text style={styles.ask}>How will you use Zatrium?</Text>
+        <Button title="Register as Staff" onPress={() => navigation.navigate('Signup', { role: 'staff' })} />
+        <Button title="Register as a Hirer" variant="outline" onPress={() => navigation.navigate('Signup', { role: 'hirer' })} />
+        <Text style={styles.login} onPress={() => navigation.navigate('Login', { role: 'staff' })}>
+          I already have an account
         </Text>
       </View>
     </SafeAreaView>
@@ -44,14 +50,17 @@ export default function WelcomeScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#fff', justifyContent: 'space-between' },
-  top: { padding: spacing.xl, paddingTop: spacing.xxl },
-  wordmark: { width: 220, height: 35 },
-  h1: { color: colors.primary, fontSize: 38, fontWeight: '900', marginTop: spacing.xl, lineHeight: 44 },
+  root: { flex: 1, backgroundColor: '#fff' },
+  top: { padding: spacing.xl, paddingTop: spacing.xl },
+  logo: { width: 190, height: 48 },
+  h1: { color: colors.primary, fontSize: 30, fontWeight: '800', marginTop: spacing.xl, lineHeight: 36 },
   sub: { color: colors.muted, fontSize: 15, marginTop: spacing.md, lineHeight: 22 },
-  point: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  pointIcon: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
-  pointText: { color: colors.text, fontSize: 14, fontWeight: '600' },
-  bottom: { padding: spacing.xl, gap: spacing.md },
-  login: { color: colors.muted, textAlign: 'center', marginTop: spacing.sm, fontSize: 14 },
+  step: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  num: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#FDECF3', alignItems: 'center', justifyContent: 'center' },
+  numText: { color: '#D6246E', fontWeight: '800', fontSize: 13 },
+  stepTitle: { color: colors.primary, fontSize: 15, fontWeight: '700' },
+  stepText: { color: colors.muted, fontSize: 13, marginTop: 2, lineHeight: 19 },
+  bottom: { padding: spacing.xl, paddingTop: spacing.md, gap: spacing.md, borderTopWidth: 1, borderTopColor: '#EEF1F6' },
+  ask: { color: colors.primary, fontSize: 17, fontWeight: '800' },
+  login: { color: colors.primary, textAlign: 'center', marginTop: spacing.xs, fontSize: 14, fontWeight: '700' },
 });

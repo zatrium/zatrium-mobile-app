@@ -35,10 +35,21 @@ export default function SignupScreen({ navigation, route }) {
   return (
     <Screen>
       <Header
-        title={isHirer ? 'Register as Hirer' : 'Register as Staff'}
-        subtitle="Enter your mobile number. We will send a code to verify it."
+        title={isHirer ? 'Sign up as a Hirer' : 'Sign up as Staff'}
+        subtitle={
+          isHirer
+            ? "Enter your mobile number. We'll text a 6-digit code. You'll use Zatrium to search for the right talent."
+            : "Enter your mobile number. We'll text a 6-digit code. This is how hirers and Zatrium reach you on event day."
+        }
         onBack={() => navigation.goBack()}
       />
+
+      <Text
+        style={[font.body, { color: colors.primary, textDecorationLine: 'underline', marginBottom: spacing.lg }]}
+        onPress={() => navigation.replace('Signup', { role: isHirer ? 'staff' : 'hirer' })}
+      >
+        {isHirer ? 'Looking to work events? Sign up as Staff.' : 'Looking to hire? Sign up as a Hirer.'}
+      </Text>
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ width: 76 }}>
@@ -62,9 +73,8 @@ export default function SignupScreen({ navigation, route }) {
       <Button title="Send code" onPress={submit} loading={loading} disabled={phone.length < 10} />
 
       <Text style={[font.small, { textAlign: 'center', marginTop: spacing.xl }]}>
-        Already have an account?{' '}
-        <Text style={{ color: colors.primary, fontWeight: '800' }} onPress={() => navigation.replace('Login', { role })}>
-          Sign in
+        <Text style={{ color: colors.primary, fontWeight: '800', textDecorationLine: 'underline' }} onPress={() => navigation.replace('Login', { role })}>
+          Already have an account? Log in.
         </Text>
       </Text>
     </Screen>

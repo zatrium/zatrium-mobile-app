@@ -49,3 +49,28 @@ export function nextDays(count = 14) {
   }
   return out;
 }
+
+// "21–23 Jan 2027" or "10 Mar 2027" (start date + number of days)
+export function formatRange(iso, days = 1) {
+  if (!iso) return '';
+  const a = parseISODate(iso);
+  const b = new Date(a.getFullYear(), a.getMonth(), a.getDate() + Math.max(1, days) - 1);
+  if (b.getTime() === a.getTime()) return `${a.getDate()} ${MONTHS[a.getMonth()]} ${a.getFullYear()}`;
+  if (a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) return `${a.getDate()}–${b.getDate()} ${MONTHS[b.getMonth()]} ${b.getFullYear()}`;
+  return `${a.getDate()} ${MONTHS[a.getMonth()]} – ${b.getDate()} ${MONTHS[b.getMonth()]} ${b.getFullYear()}`;
+}
+
+// "23 Dec 2026, 2:30 PM"
+export function formatDateTime(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  let h = d.getHours();
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${h}:${String(d.getMinutes()).padStart(2, '0')} ${ampm}`;
+}
+
+export function pluralDays(n) {
+  return `${n} ${n === 1 ? 'day' : 'days'}`;
+}

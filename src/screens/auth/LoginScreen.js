@@ -33,7 +33,8 @@ export default function LoginScreen({ navigation, route }) {
     setLoading(true);
     try {
       if (mode === 'email') {
-        await login({ identifier: email.trim(), password });
+        const res = await login({ identifier: email.trim(), password });
+        if (res.requires_2fa === false) return; // already signed in, the app opens by itself
         navigation.navigate('LoginOtp', { mode, identifier: email.trim(), password, role });
       } else {
         await auth.sendLoginOtp({ phone });

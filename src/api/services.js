@@ -4,12 +4,16 @@ import api, { unwrap, saveTokens } from './client';
 import { API_BASE_URL, API_WEEK_STARTS_ON, ENDPOINTS, USE_MOCK, USE_MOCK_ACCOUNT, USE_MOCK_AGENCY } from '../config';
 import { KEYS, getItem, setItem } from './storage';
 import { slimUser } from '../utils/profile';
+import { parseISODate, toISODate } from '../utils/format';
 import { BOOTH_ERROR, BOOTH_RE, contactState } from '../utils/contact';
 import {
   wait,
   nextId,
   mockStaff,
   mockBookings,
+  mockEvents,
+  mockShortlist,
+  mockNotifications,
   mockJobs,
   mockAssignments,
   mockPayouts,
@@ -129,6 +133,11 @@ export const auth = {
       return { identifier, requires_2fa: true };
     }
     const { data } = await api.post(ENDPOINTS.login, { ...credentialField(identifier), password });
+    // 2FA switched off on the server: the password step already returns the tokens, so sign in directly
+    if (data?.access && data?.user) {
+      const user = await startSession(data);
+      return { identifier, requires_2fa: false, user };
+    }
     return { identifier, requires_2fa: data?.requires_2fa ?? true, expires_at: data?.expires_at };
   },
 
@@ -294,6 +303,7 @@ function expandRanges(ranges = []) {
   return out;
 }
 
+const cap = (t) => (t ? String(t).charAt(0).toUpperCase() + String(t).slice(1) : '');
 const norm = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 let catalogCache = null;
 
@@ -313,7 +323,16 @@ export const catalog = {
     const cities = Array.isArray(locs.data) ? locs.data : [];
     const cityCodes = {};
     cities.forEach((c) => (cityCodes[norm(c.name)] = c.code));
-    catalogCache = { roleCategories: categories, workCities: cities.map((c) => c.name), roleCodes, cityCodes };
+    // languages: public list; if it fails the screens fall back to the list in config.js
+    let languages = [];
+    try {
+      const l = await api.get(ENDPOINTS.languagesCatalog);
+      const arr = Array.isArray(l.data) ? l.data : l.data?.results || l.data?.languages || [];
+      languages = arr.filter((x) => x && x.code && x.name).map((x) => ({ code: x.code, name: x.name }));
+    } catch (e) {}
+    const languageCodes = {};
+    languages.forEach((x) => (languageCodes[norm(x.name)] = x.code));
+    catalogCache = { roleCategories: categories, workCities: cities.map((c) => c.name), roleCodes, cityCodes, languages, languageCodes };
     return catalogCache;
   },
 };
@@ -328,7 +347,7 @@ export const profile = {
         .get(url)
         .then((r) => r.data)
         .catch(() => null);
-    const [me, about, avail, diary, kyc, payout, roles, video, locs] = await Promise.all([
+    const [me, about, avail, diary, kyc, payout, roles, video, locs, langs] = await Promise.all([
       get(ENDPOINTS.me),
       get(ENDPOINTS.aboutMe),
       get(ENDPOINTS.availability),
@@ -338,6 +357,7 @@ export const profile = {
       get(ENDPOINTS.myRoles),
       get(ENDPOINTS.introVideo),
       get(ENDPOINTS.myLocations),
+      get(ENDPOINTS.myLanguages),
     ]);
     const out = {};
     if (me) {
@@ -364,18 +384,24 @@ export const profile = {
       out.intro_video_status = video.url || video.original_name ? 'approved' : 'none';
       out.intro_video_max_bytes = video.max_size_bytes;
     }
+    if (langs && Array.isArray(langs.languages)) {
+      out.languages = langs.languages.map((l) => ({
+        code: l.code,
+        name: l.name,
+        level: cap(l.level),
+        use_cases: l.use_cases || [],
+        pair_with_codes: l.pair_with_codes || [],
+      }));
+    }
     if (locs) out.work_locations = (locs.work_locations || []).map((l) => l.name);
     return out;
   },
 
   // Saves what changed to the right endpoint. Languages and event types have no endpoint yet, so they stay on the phone.
   async save(patch, userId) {
-    if (patch.languages !== undefined || patch.event_types !== undefined) {
-      const keep = {};
-      if (patch.languages !== undefined) keep.languages = patch.languages;
-      if (patch.event_types !== undefined) keep.event_types = patch.event_types;
-      await localProfile.merge(userId, keep);
-    }
+    // Event types have no endpoint yet, so they stay on the phone. Languages go to the API (below).
+    if (patch.event_types !== undefined) await localProfile.merge(userId, { event_types: patch.event_types });
+    if (USE_MOCK_ACCOUNT && patch.languages !== undefined) await localProfile.merge(userId, { languages: patch.languages });
     if (USE_MOCK_ACCOUNT) {
       await wait(300);
       return;
@@ -388,6 +414,19 @@ export const profile = {
       const { roleCodes } = await catalog.load();
       const codes = patch.roles.map((n) => roleCodes[norm(n)]).filter(Boolean);
       await api.put(ENDPOINTS.myRoles, { service_roles: codes });
+    }
+    if (patch.languages !== undefined) {
+      const { languageCodes } = await catalog.load();
+      // PUT replaces the whole list, so send every language the staff member keeps
+      const list = patch.languages
+        .map((l) => ({
+          code: l.code || languageCodes[norm(l.name)],
+          level: String(l.level || '').toLowerCase(),
+          use_cases: l.use_cases || [],
+          pair_with_codes: l.pair_with_codes || [],
+        }))
+        .filter((l) => l.code && l.level);
+      await api.put(ENDPOINTS.myLanguages, { languages: list });
     }
     if (patch.work_locations !== undefined) {
       const { cityCodes } = await catalog.load();
@@ -405,132 +444,8 @@ export const profile = {
   },
 };
 
-// HIRER
-export const hirer = {
-  // requirement = { event_name, venue, city, date, roles: [{role, count}], notes }
-  async createRequirement(requirement) {
-    if (USE_MOCK) {
-      await wait();
-      return { id: nextId(), ...requirement };
-    }
-    const { data } = await api.post(ENDPOINTS.requirements, requirement);
-    return data;
-  },
-
-  async getStaff({ roles = [], city, date } = {}) {
-    if (USE_MOCK) {
-      await wait();
-      return mockStaff.filter(
-        (s) => (!roles.length || roles.includes(s.role)) && (!city || s.city === city)
-      );
-    }
-    const { data } = await api.get(ENDPOINTS.staffList, {
-      params: { role: roles.join(','), city, date },
-    });
-    return unwrap(data);
-  },
-
-  // Create the booking and confirm the upfront payment
-  async createBooking({ requirement, staffIds, total }) {
-    if (USE_MOCK) {
-      await wait(700);
-      const staff = mockStaff
-        .filter((s) => staffIds.includes(s.id))
-        .map((s) => ({ id: s.id, name: s.name, role: s.role, status: 'confirmed' }));
-      const booking = {
-        id: nextId(),
-        event_name: requirement.event_name,
-        venue: requirement.venue,
-        city: requirement.city,
-        date: requirement.date,
-        status: 'confirmed',
-        payment_status: 'paid',
-        total_amount: total,
-        invoice_url: 'https://zatrium.in',
-        entry_otp: String(1000 + Math.floor(Math.random() * 9000)),
-        exit_otp: String(1000 + Math.floor(Math.random() * 9000)),
-        staff,
-      };
-      mockBookings.unshift(booking);
-      return booking;
-    }
-    const { data } = await api.post(ENDPOINTS.bookings, {
-      requirement_id: requirement.id,
-      staff_ids: staffIds,
-    });
-    // TODO: Payment, the backend returns a payment order (e.g. Razorpay order_id) here.
-    // Take the payment with the Razorpay/PhonePe SDK, then call verify:
-    // await api.post(ENDPOINTS.bookingPay(data.id), { ...paymentResponse });
-    return data;
-  },
-
-  // Pay for an existing (unpaid) booking
-  async payBooking(id) {
-    if (USE_MOCK) {
-      await wait(800);
-      const b = mockBookings.find((x) => x.id === id);
-      if (b) {
-        b.status = 'confirmed';
-        b.payment_status = 'paid';
-        b.invoice_url = 'https://zatrium.in';
-        b.entry_otp = String(1000 + Math.floor(Math.random() * 9000));
-        b.exit_otp = String(1000 + Math.floor(Math.random() * 9000));
-        b.staff.forEach((s) => (s.status = 'confirmed'));
-      }
-      return b;
-    }
-    // TODO: add Razorpay/PhonePe order creation + SDK checkout + verify here
-    const { data } = await api.post(ENDPOINTS.bookingPay(id));
-    return data;
-  },
-
-  // Stall/booth number for one accepted staff member of a booking (hirer can set and change it)
-  async saveBooth(bookingId, staffId, booth) {
-    const value = String(booth || '').trim();
-    if (!BOOTH_RE.test(value)) throw new Error(BOOTH_ERROR);
-    if (USE_MOCK) {
-      await wait(400);
-      const s = mockBookings.find((x) => x.id === bookingId)?.staff.find((x) => x.id === staffId);
-      if (s) s.booth = value;
-      return { booth: value };
-    }
-    const { data } = await api.put(ENDPOINTS.bookingStaffBooth(bookingId, staffId), { booth_number: value });
-    return { booth: data?.booth_number ?? value };
-  },
-
-  // "Fetch Contact Detail": only inside the 48-hour window, only for staff who accepted.
-  // The backend must check this too and log the access (repeated clicks must not create duplicates).
-  async fetchStaffContact(bookingId, staffId) {
-    if (USE_MOCK) {
-      await wait(500);
-      const b = mockBookings.find((x) => x.id === bookingId);
-      const s = b?.staff.find((x) => x.id === staffId);
-      const rule = contactState(s, b);
-      if (rule.state !== 'ok') throw new Error(rule.message);
-      return s.contact;
-    }
-    const { data } = await api.post(ENDPOINTS.bookingStaffContact(bookingId, staffId));
-    return { name: data.name, email: data.email, phone: data.phone };
-  },
-
-  async getBookings() {
-    if (USE_MOCK) {
-      await wait();
-      return [...mockBookings];
-    }
-    const { data } = await api.get(ENDPOINTS.bookings);
-    return unwrap(data);
-  },
-
-  async getBooking(id) {
-    if (USE_MOCK) {
-      await wait(300);
-      return mockBookings.find((b) => b.id === id);
-    }
-    const { data } = await api.get(ENDPOINTS.bookingDetail(id));
-    return data;
-  },
-};
+// HIRER (real API, see hirerApi.js)
+export { hirer } from './hirerApi';
 
 // AGENCY PARTNER (FRD v1.2, section 4): staff enter the agency code, check the agency name, confirm once.
 // The link is permanent for the staff member; only an admin can correct it.
@@ -551,8 +466,16 @@ export const agency = {
       if (!a || !a.active) throw new Error('This agency code is not valid or not active.');
       return { id: a.id, name: a.name, code: a.code };
     }
-    const { data } = await api.get(ENDPOINTS.agencies, { params: { code: c } });
-    return { id: data.id ?? data.agency_id, name: data.name ?? data.agency_name, code: c };
+    const { data } = await api.get(ENDPOINTS.agencyValidate, { params: { agency_code: c } });
+    return { id: data.agency_id, name: data.agency_name, code: data.agency_code || c };
+  },
+
+  // Current link of this staff member, or null. Demo mode: kept on the phone.
+  async current(userId) {
+    if (USE_MOCK_AGENCY) return (await localProfile.get(userId))?.agency || null;
+    const { data } = await api.get(ENDPOINTS.myAgency);
+    if (!data || !data.agency) return null;
+    return { id: data.agency.agency_id, name: data.agency.agency_name, code: data.agency.agency_code, confirmed_at: data.created_at };
   },
 
   // Confirms the link (permanent). In demo mode it is kept on the phone.
@@ -564,7 +487,8 @@ export const agency = {
       return linked;
     }
     const { data } = await api.post(ENDPOINTS.myAgency, { agency_code: a.code });
-    return { id: a.id, name: data?.agency_name ?? a.name, code: a.code, confirmed_at: data?.mapping_confirmed_at };
+    const ag = data?.agency || {};
+    return { id: ag.agency_id ?? a.id, name: ag.agency_name ?? a.name, code: ag.agency_code ?? a.code, confirmed_at: data?.created_at };
   },
 };
 

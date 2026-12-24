@@ -5,15 +5,15 @@ import { Card, Header, Screen } from '../../components';
 import { colors, font, spacing } from '../../theme';
 
 const OPTIONS = [
-  { role: 'hirer', icon: 'people', title: 'Register as Hirer', text: 'Post requirements and book verified event staff.' },
   { role: 'staff', icon: 'sparkles', title: 'Register as Staff', text: 'Build your profile and find event work.' },
+  { role: 'hirer', icon: 'people', title: 'Register as a Hirer', text: 'Post requirements and book verified event staff.' },
 ];
 
 // "Create account" from the sign-in screen: the user picks Hirer or Staff first
 export default function ChooseRoleScreen({ navigation }) {
   return (
     <Screen>
-      <Header title="Create account" subtitle="How do you want to use Zatrium?" onBack={() => navigation.goBack()} />
+      <Header title="How will you use Zatrium?" subtitle="You can add the other role later in settings." onBack={() => navigation.goBack()} />
       {OPTIONS.map((o) => (
         <Card key={o.role} onPress={() => navigation.navigate('Signup', { role: o.role })}>
           <View style={styles.row}>
@@ -29,7 +29,7 @@ export default function ChooseRoleScreen({ navigation }) {
         </Card>
       ))}
       <Text style={[font.small, styles.link]} onPress={() => navigation.navigate('Login')}>
-        Already have an account? Sign in
+        I already have an account
       </Text>
     </Screen>
   );
